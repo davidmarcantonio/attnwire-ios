@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// Floating "next" button: jumps to the next timeline/tweet anchor below what's on screen.
+struct JumpButton: View {
+    let targets: [String]
+    let visible: Set<String>
+    let proxy: ScrollViewProxy
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button("Next", systemImage: "chevron.down") { jump() }
+            .labelStyle(.iconOnly)
+            .font(.title3.weight(.semibold))
+            .frame(width: 44, height: 44)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .keyboardShortcut("]", modifiers: [])
+            .accessibilityLabel("Next tweet")
+            .accessibilityHint("Scrolls to the next item in the timeline or tweets")
+            .disabled(next == nil)
+    }
+
+    /// The target after the topmost visible one; the first target if none is visible yet.
+    var next: String? { Self.next(after: visible, in: targets) }
+
+    static func next(after visible: Set<String>, in targets: [String]) -> String? {
+        guard let top = targets.firstIndex(where: visible.contains) else { return targets.first }
+        let i = targets.index(after: top)
+        return i < targets.endIndex ? targets[i] : nil
+    }
+
+    private func jump() {
+        guard let next else { return }
+        if reduceMotion { proxy.scrollTo(next, anchor: .top) }
+        else { withAnimation(.snappy) { proxy.scrollTo(next, anchor: .top) } }
+    }
+}

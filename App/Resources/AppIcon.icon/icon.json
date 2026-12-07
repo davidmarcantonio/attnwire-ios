@@ -1,0 +1,139 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.32549,0.18824,0.62745,1.00000",
+          "srgb:0.10588,0.04706,0.25098,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.675,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.11765,0.09020,0.18824,1.00000",
+          "srgb:0.02745,0.01961,0.05098,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.675,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Signal",
+      "layers": [
+        {
+          "name": "cells",
+          "image-name": "cells.svg",
+          "image-name-specializations": [
+            {
+              "appearance": "dark",
+              "value": "cells-dark.svg"
+            }
+          ],
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Wire",
+      "layers": [
+        {
+          "name": "wires",
+          "image-name": "wires.svg",
+          "image-name-specializations": [
+            {
+              "appearance": "dark",
+              "value": "wires-dark.svg"
+            }
+          ]
+        },
+        {
+          "name": "glow",
+          "image-name": "glow.png",
+          "image-name-specializations": [
+            {
+              "appearance": "dark",
+              "value": "glow-dark.png"
+            }
+          ],
+          "blend-mode": "plus-lighter"
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false
+    },
+    {
+      "name": "Grid",
+      "layers": [
+        {
+          "name": "grid",
+          "image-name": "grid.svg",
+          "image-name-specializations": [
+            {
+              "appearance": "dark",
+              "value": "grid-dark.svg"
+            }
+          ],
+          "glass": true
+        },
+        {
+          "name": "plate",
+          "image-name": "plate.svg",
+          "image-name-specializations": [
+            {
+              "appearance": "dark",
+              "value": "plate-dark.svg"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

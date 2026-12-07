@@ -1,0 +1,160 @@
+import Foundation
+import HuggingNewsKit
+import SwiftData
+import Testing
+@testable import Attnwire
+
+@MainActor
+struct StoryModelTests {
+    static let slug = "brightwell-bank-sells-300m-halcyon-cloud-ai-loan-at-85-cents-as-lenders-5cbddb24"
+
+    func model(_ t: RouteTransport, key: Bool = false, snapshot: Data? = nil, cache: ResponseCache? = nil) -> StoryModel {
+        StoryModel(slug: Self.slug,
+                   api: APIClient(transport: t, keyProvider: { key ? "k" : nil }, cache: cache),
+                   hasKey: { key },
+                   savedSnapshot: { snapshot })
+    }
+
+    @Test func unavailableWhenNotFound() async {
+        let t = RouteTransport(["/stories/\(Self.slug)": .status(404)])
+        let m = model(t)
+        await m.load()
+        #expect(m.state == .unavailable)
+        #expect(m.story == nil)
+    }
+
+    @Test func loadsStoryChainAndTweets() async {
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .fixture("tweets"),
+        ])
+        let m = model(t)
+        await m.load()
+        #expect(m.state == .loaded)
+        #expect(m.story?.summary.slug == Self.slug)
+        #expect(m.chain.count == 3)
+        #expect(m.tweets.count == 17)
+    }
+
+    @Test func tweetsPagingRequiresKey() async throws {
+        let routes: [String: QueueTransport.Reply] = [
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .json(tweetsJSON(count: 100, total: 150)),
+        ]
+        let anon = RouteTransport(routes)
+        let a = model(anon, key: false)
+        await a.load()
+        #expect(a.canLoadMoreTweets == false)
+        #expect(a.tweetsNeedKey == true)
+        await a.loadMoreTweets()
+        #expect(anon.requests(endingWith: "/tweets").count == 1)
+
+        let keyed = RouteTransport(routes)
+        let k = model(keyed, key: true)
+        await k.load()
+        #expect(k.canLoadMoreTweets == true)
+        await k.loadMoreTweets()
+        let second = try #require(keyed.requests(endingWith: "/tweets").last)
+        let offset = URLComponents(url: second, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "offset" }?.value
+        #expect(offset == "100")
+    }
+
+    @Test func chainMarksCurrentStory() async {
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .fixture("tweets"),
+        ])
+        let m = model(t)
+        await m.load()
+        #expect(m.chain.filter(m.isCurrent).map(\.slug) == [Self.slug])
+        #expect(m.showsTimeline)
+    }
+
+    @Test func timelineHiddenForSingleVersion() async {
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .json(#"{"truncated":false,"stories":[\#(story(Self.slug))]}"#),
+            "/tweets": .fixture("tweets"),
+        ])
+        let m = model(t)
+        await m.load()
+        #expect(m.showsTimeline == false)
+    }
+
+    @Test func tweetFailureFallsBackToSelectedTweets() async {
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .status(500),
+        ])
+        let m = model(t)
+        await m.load()
+        #expect(m.state == .loaded)
+        #expect(m.tweets.count == 4)
+    }
+
+    @Test func opensMarkReadPerPreference() throws {
+        let ctx = ModelContext(try ModelContainer.app(inMemory: true))
+        StoryModel.didOpen("a", markRead: .onOpen, in: ctx)
+        StoryModel.didOpen("b", markRead: .onScrollPast, in: ctx)
+        #expect(ReadStore.isRead("a", in: ctx))
+        #expect(!ReadStore.isRead("b", in: ctx))
+    }
+
+    @Test func savedSnapshotUsedWhenOffline() async throws {
+        let snapshot = try fixtureData("story")
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .error(URLError(.notConnectedToInternet)),
+            "/chain": .error(URLError(.notConnectedToInternet)),
+            "/tweets": .error(URLError(.notConnectedToInternet)),
+        ])
+        let m = model(t, snapshot: snapshot, cache: tempCache())
+        await m.load()
+        #expect(m.state == .offline)
+        #expect(m.story?.summary.slug == Self.slug)
+        #expect(m.tweets.count == 4)
+    }
+
+    @Test func offlineWithoutSnapshotSaysOffline() async {
+        let t = RouteTransport(["/stories/\(Self.slug)": .error(URLError(.notConnectedToInternet))])
+        let m = model(t, cache: tempCache())
+        await m.load()
+        #expect(m.state == .offline)
+        #expect(m.story == nil)
+    }
+
+    @Test func snapshotEncodesForSaving() async throws {
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .fixture("tweets"),
+        ])
+        let m = model(t)
+        await m.load()
+        let data = try #require(m.snapshotData)
+        let decoded = try JSONDecoder.huggingNews.decode(Story.self, from: data)
+        #expect(decoded.summary.slug == Self.slug)
+    }
+}
+
+struct JumpButtonTests {
+    @Test func nextIsAfterTopmostVisible() {
+        let targets = ["timeline", "t1", "t2", "t3"]
+        #expect(JumpButton.next(after: [], in: targets) == "timeline")
+        #expect(JumpButton.next(after: ["t1", "t2"], in: targets) == "t2")
+        #expect(JumpButton.next(after: ["t3"], in: targets) == nil)
+    }
+}
+
+struct TweetTextTests {
+    @Test func linksAndBestBitAreMarked() {
+        let s = TweetText.attributed("See https://example.com/a now. Key point here.", highlight: "Key point")
+        let links = s.runs.compactMap(\.link)
+        #expect(links == [URL(string: "https://example.com/a")!])
+        let bold = s.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }.map { String(s[$0.range].characters) }
+        #expect(bold == ["Key point"])
+    }
+}

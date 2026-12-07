@@ -1,0 +1,319 @@
+import HuggingNewsKit
+import SwiftData
+import SwiftUI
+
+/// One story: summary, timeline of versions, and the tweets behind it.
+struct StoryView: View {
+    let slug: String
+    var summary: StorySummary?
+
+    @Environment(AppEnvironment.self) private var env
+    @Environment(Preferences.self) private var prefs
+    @Environment(\.modelContext) private var context
+    @Environment(\.openURL) private var openURL
+    @Environment(\.storyStep) private var storyStep
+    @Query private var saved: [SavedStory]
+    @State private var model: StoryModel?
+    @State private var visibleAnchors: Set<String> = []
+    @State private var restoredPosition = false
+    /// Paragraphs, the timeline and tweets now on screen, so a fold or resize keeps the reader's place.
+    @State private var onScreen: Set<String> = []
+    @Namespace private var rotorSpace
+
+    init(slug: String, summary: StorySummary? = nil) {
+        self.slug = slug
+        self.summary = summary
+        _saved = Query(filter: #Predicate<SavedStory> { $0.slug == slug })
+    }
+
+    private var isSaved: Bool { !saved.isEmpty }
+    private var current: StorySummary? { model?.story?.summary ?? summary }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            content(proxy)
+                .overlay(alignment: .bottomTrailing) {
+                    if let model, !model.tweets.isEmpty {
+                        JumpButton(targets: jumpTargets(model), visible: visibleAnchors, proxy: proxy)
+                            .padding()
+                    }
+                }
+                .task(id: model?.story?.summary.slug) { restorePosition(proxy) }
+        }
+        .navigationTitle(current?.primaryRoutingTopic.map(KnownTags.name) ?? "Story")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbar }
+        .task {
+            if model == nil {
+                let env = env, slug = slug, context = context
+                model = StoryModel(slug: slug, api: env.api, hasKey: { env.hasKey },
+                                   savedSnapshot: { SavedStoryStore.fetch(slug, in: context)?.snapshot })
+                StoryModel.didOpen(slug, markRead: prefs.values.markRead, in: context)
+            }
+            await model?.load()
+            refreshSnapshotIfSaved()
+        }
+        .onDisappear(perform: savePosition)
+    }
+
+    // MARK: - Content
+
+    @ViewBuilder private func content(_ proxy: ScrollViewProxy) -> some View {
+        switch model?.state {
+        case .unavailable:
+            ContentUnavailableView("Story Unavailable", systemImage: "doc.questionmark",
+                                   description: Text("This story may have been replaced by a newer version."))
+        case .offline where model?.story == nil:
+            ContentUnavailableView("You're Offline", systemImage: "wifi.slash",
+                                   description: Text("Save stories to read them offline."))
+        case .failed:
+            ContentUnavailableView {
+                Label("Couldn't Load Story", systemImage: "exclamationmark.triangle")
+            } actions: {
+                Button("Try Again") { Task { await model?.load() } }
+            }
+        default:
+            scroll(proxy)
+        }
+    }
+
+    /// Everything that can anchor the reading position, top to bottom.
+    private var readingOrder: [String] {
+        let paragraphs = SummaryText.paragraphs(model?.story?.body ?? "").indices.map(SummaryText.anchorID)
+        let rest = model.map { (($0.showsTimeline ? ["timeline"] : []) + $0.tweets.map(\.id)) } ?? []
+        return ["summary"] + paragraphs + rest
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 24) {
+                header.id("summary")
+                if let model {
+                    if model.showsTimeline {
+                        TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace)
+                            .id("timeline")
+                            .reportsVisibility("timeline", into: $onScreen)
+                    }
+                    TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+            .scrollTargetLayout()
+            .frame(maxWidth: prefs.values.textWidth.maxWidth, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal)
+            .padding(.bottom, 80)
+        }
+        .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.3) { visibleAnchors = Set($0) }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .themedBackground()
+        .refreshable { await model?.load() }
+        .keepsReadingAnchor(proxy) { readingOrder.first { onScreen.contains($0) } }
+        .accessibilityRotor("Tweets") {
+            ForEach(model?.tweets ?? []) { tweet in
+                AccessibilityRotorEntry(Text(tweet.authorDisplayName ?? "@\(tweet.authorHandle)"), id: tweet.id, in: rotorSpace)
+            }
+        }
+        .accessibilityRotor("Timeline") {
+            ForEach(model?.showsTimeline == true ? model!.chain : []) { item in
+                AccessibilityRotorEntry(Text(item.title), id: "tl-\(item.slug)", in: rotorSpace)
+            }
+        }
+    }
+
+    @ViewBuilder private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if model?.state == .offline {
+                Label("Offline, showing saved copy", systemImage: "wifi.slash")
+                    .font(.footnote).foregroundStyle(Color.mutedText)
+            }
+            if let current {
+                Text(current.title)
+                    .font(.title2.weight(.bold))
+                    .fontDesign(prefs.values.font.design)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .reportsVisibility("summary", into: $onScreen)
+                MetaLine(story: current, showTweetCount: false)
+                AttentionStrip(story: current, showTickers: prefs.values.showTickers)
+            }
+            if let body = model?.story?.body, !body.isEmpty {
+                SummaryText(text: body, onScreen: $onScreen)
+            } else if model?.state == .loading, current != nil {
+                ProgressView().frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button(isSaved ? "Remove from Saved" : "Save", systemImage: isSaved ? "bookmark.fill" : "bookmark") { toggleSave() }
+                .keyboardShortcut("s", modifiers: [])
+                .sensoryFeedback(.success, trigger: isSaved) { _, _ in prefs.values.haptics }
+            if let current {
+                ShareLink(item: current.webURL)
+            }
+        }
+        ToolbarSpacer(.fixed, placement: .primaryAction)
+        ToolbarItem(placement: .primaryAction) {
+            Menu("More", systemImage: "ellipsis") {
+                if let current {
+                    Button("Open on HuggingNews", systemImage: "safari") { openURL(current.webURL) }
+                        .keyboardShortcut("o", modifiers: [])
+                }
+                if let storyStep {
+                    Button("Next Story", systemImage: "chevron.down") { storyStep(1) }
+                        .keyboardShortcut("j", modifiers: [])
+                    Button("Previous Story", systemImage: "chevron.up") { storyStep(-1) }
+                        .keyboardShortcut("k", modifiers: [])
+                }
+            }
+        }
+    }
+
+    private func toggleSave() {
+        if isSaved {
+            SavedStoryStore.remove(slug, in: context)
+        } else if let current {
+            SavedStoryStore.save(slug: slug, title: current.title, snapshot: model?.snapshotData, in: context)
+        }
+    }
+
+    /// A story saved from a list has no snapshot yet; fill it in once loaded so it reads offline.
+    private func refreshSnapshotIfSaved() {
+        guard isSaved, model?.state == .loaded, let data = model?.snapshotData, let current else { return }
+        SavedStoryStore.save(slug: slug, title: current.title, snapshot: data, in: context)
+    }
+
+    // MARK: - Jump + reading position
+
+    private func jumpTargets(_ model: StoryModel) -> [String] {
+        (model.showsTimeline ? ["timeline"] : []) + model.tweets.map(\.id)
+    }
+
+    private func savePosition() {
+        guard let model, model.story != nil else { return }
+        // Paragraph-level when we have it, so reopening (or a fold) lands on the same paragraph.
+        let top = readingOrder.first { onScreen.contains($0) }
+            ?? (["summary"] + jumpTargets(model)).first { visibleAnchors.contains($0) } ?? "summary"
+        let section = top == "summary" || top.hasPrefix("p") ? "summary" : (top == "timeline" ? "timeline" : "tweets")
+        ReadingPositionStore.save(slug: slug, section: section, anchorID: top, in: context)
+    }
+
+    private func restorePosition(_ proxy: ScrollViewProxy) {
+        guard !restoredPosition, model?.story != nil,
+              let position = ReadingPositionStore.load(slug, in: context),
+              let anchor = position.anchorID, anchor != "summary" else { return }
+        restoredPosition = true
+        proxy.scrollTo(anchor, anchor: .top)
+    }
+}
+
+/// Selectable article text using the reading preferences.
+struct SummaryText: View {
+    let text: String
+    /// Receives each paragraph's anchor id while it's on screen (see `keepsReadingAnchor`).
+    var onScreen: Binding<Set<String>> = .constant([])
+    @Environment(Preferences.self) private var prefs
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(Self.paragraphs(text).enumerated()), id: \.offset) { i, p in
+                Text(p)
+                    .font(.body)
+                    .fontDesign(prefs.values.font.design)
+                    .lineSpacing(prefs.values.lineSpacing.points * unit)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .id(Self.anchorID(i))
+                    .reportsVisibility(Self.anchorID(i), into: onScreen)
+            }
+        }
+        .textSelection(.enabled)
+    }
+
+    static func anchorID(_ index: Int) -> String { "p\(index)" }
+
+    static func paragraphs(_ text: String) -> [String] {
+        text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+}
+
+/// Wraps the step closure so the environment value is Equatable. Like `DismissAction`, every instance compares equal:
+/// the closure reads the list's live state, so swapping it in never needs to invalidate views.
+struct StoryStepAction: Equatable {
+    let action: (Int) -> Void
+    init(_ action: @escaping (Int) -> Void) { self.action = action }
+    func callAsFunction(_ delta: Int) { action(delta) }
+    static func == (lhs: Self, rhs: Self) -> Bool { true }
+}
+
+extension EnvironmentValues {
+    /// Steps to the next (+1) or previous (−1) story in the list that opened this one. Nil when there's no list.
+    @Entry var storyStep: StoryStepAction? = nil
+}
+
+#Preview("Story") {
+    let env = AppEnvironment.preview()
+    NavigationStack {
+        StoryView(slug: "brightwell-bank-sells-300m-halcyon-cloud-ai-loan-at-85-cents-as-lenders-5cbddb24")
+    }
+    .environment(env).environment(env.prefs).modelContainer(env.container)
+}
+
+#Preview("Story AX5") {
+    let env = AppEnvironment.preview()
+    NavigationStack {
+        StoryView(slug: "brightwell-bank-sells-300m-halcyon-cloud-ai-loan-at-85-cents-as-lenders-5cbddb24")
+    }
+    .environment(env).environment(env.prefs).modelContainer(env.container)
+    .environment(\.dynamicTypeSize, .accessibility5)
+}
+
+/// Story header band: the attention meter with the tweet count, and ticker chips.
+private struct AttentionStrip: View {
+    let story: StorySummary
+    let showTickers: Bool
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { meter; Spacer(minLength: 8); tickers }
+            VStack(alignment: .leading, spacing: 8) { meter; tickers }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color.meterOff.opacity(0.45), in: .rect(cornerRadius: 12, style: .continuous))
+    }
+
+    private var meter: some View {
+        HStack(spacing: 10) {
+            AttentionMeter(tweets: story.tweetCount, axis: .horizontal, cellLength: 12, cellThickness: 12)
+            Text("^[\(story.tweetCount) tweet](inflect: true)")
+                .font(.subheadline.weight(.semibold))
+                .fixedSize() // short labels never truncate; the one-row (iPad) layout otherwise clips them
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var tickers: some View {
+        if showTickers, !story.tickers.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(story.tickers.prefix(3), id: \.ticker) { ticker in
+                    Text(ticker.ticker)
+                        .font(.caption.weight(.semibold))
+                        .fixedSize()
+                        .foregroundStyle(Color.topic)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.background, in: .rect(cornerRadius: 6, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.topic.opacity(0.3)))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Tickers: " + story.tickers.prefix(3).map(\.ticker).joined(separator: ", "))
+        }
+    }
+}

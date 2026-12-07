@@ -1,0 +1,34 @@
+#!/bin/bash
+# attn-ship <branch> <title> <bodyfile> — run AppTests + UITests; open, assign and merge the PR into feat/v1 only if green.
+# Needs gh logged in with push access to the repo below.
+# Merges only the exact commit that was tested (--match-head-commit), only into feat/v1, and only for a
+# same-repo (non-fork) PR. Any failed step stops the script before the merge.
+set -uo pipefail
+B=${1:?usage: attn-ship <branch> <title> <bodyfile>}; T=${2:?title}; F=${3:?bodyfile}
+R=${ATTN_GH_REPO:-davidmarcantonio/attnwire-ios}; BASE=feat/v1
+HERE=$(cd "$(dirname "$0")" && pwd); REPO=${ATTN_REPO:-$(cd "$HERE/.." && pwd)}
+die() { echo "NOT MERGED: $*"; exit 1; }
+# Copy the scripts out first: attn-test resets the working copy, which could swap these files mid-run.
+TMP=$(mktemp -d) || exit 1; cp "$HERE/attn-test" "$TMP/"
+OUT=$(ATTN_REPO="$REPO" "$TMP/attn-test" "$B" -only-testing:AppTests -only-testing:UITests); echo "$OUT" | grep -vE "IDELaunch"
+echo "$OUT" | grep -q "^EXIT=0" || die "tests failed"
+SHA=$(echo "$OUT" | sed -n 's/^SHA=//p')
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "couldn't tell which commit was tested"
+cd "$REPO" || exit 1
+
+if ! gh pr view "$B" -R "$R" --json number >/dev/null 2>&1; then
+  gh pr create -R "$R" --base "$BASE" --head "$B" --title "$T" --body-file "$F" | tail -1 || die "PR create failed"
+fi
+INFO=$(gh pr view "$B" -R "$R" --json number,state,baseRefName,headRefName,headRefOid,isCrossRepository \
+  --jq '[.number, .state, .baseRefName, .headRefName, .headRefOid, .isCrossRepository] | @tsv') || die "PR lookup failed"
+IFS=$'\t' read -r N STATE PBASE PHEAD POID CROSS <<<"$INFO"
+[[ "$STATE" == OPEN ]]     || die "PR #$N is $STATE"
+[[ "$PBASE" == "$BASE" ]]  || die "PR #$N targets $PBASE, not $BASE"
+[[ "$PHEAD" == "$B" ]]     || die "PR #$N head is $PHEAD, not $B"
+[[ "$CROSS" == false ]]    || die "PR #$N comes from a fork"
+[[ "$POID" == "$SHA" ]]    || die "PR #$N head moved to ${POID:0:7} after testing ${SHA:0:7}"
+
+gh pr edit "$N" -R "$R" --add-assignee davidmarcantonio >/dev/null || echo "warning: couldn't assign PR #$N"
+# GitHub refuses the merge if the head changed since the check above.
+gh pr merge "$N" -R "$R" --merge --delete-branch --match-head-commit "$SHA" 2>&1 | tail -1 || die "merge of PR #$N failed"
+git checkout -q "$BASE" && git pull -q --ff-only && git log --oneline -1

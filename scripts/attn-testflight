@@ -1,0 +1,40 @@
+#!/bin/bash
+# attn-testflight <branch> — archive <branch> and upload it to TestFlight, no Xcode UI or Apple ID needed.
+# Signing and upload use an App Store Connect API key. Put these in ~/.appstoreconnect/attnwire.env:
+#   ASC_KEY_ID=XXXXXXXXXX
+#   ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+#   ASC_REVIEW_EMAIL=... ASC_REVIEW_PHONE=...   (App Review contact, read by asc-listing)
+# and the key file at ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8 (chmod 600).
+# Build number defaults to the UTC time (YYMMDDHHMM) so every upload is unique; override with BUILD=.
+# Archives go to $ARCHIVE_DIR (default ~/Library/Developer/Xcode/Archives; set it in the env file to override). Log: /tmp/attn-tf-XXXXXXXX (mktemp).
+# Warning: hard-resets the working copy to origin/<branch>.
+set -o pipefail
+REPO=${ATTN_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
+ENV_FILE=${ASC_ENV:-$HOME/.appstoreconnect/attnwire.env}
+[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+: "${ASC_KEY_ID:?set ASC_KEY_ID (see header)}" "${ASC_ISSUER_ID:?set ASC_ISSUER_ID (see header)}"
+KEY=${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8}
+[ -f "$KEY" ] || { echo "missing API key file: $KEY"; exit 1; }
+B=${1:?usage: attn-testflight <branch>}
+cd "$REPO" || exit 1
+git fetch -q origin "$B" || { echo "fetch of origin/$B failed"; exit 1; }
+git checkout -q "$B" 2>/dev/null || git checkout -q -b "$B" "origin/$B" || { echo "checkout of $B failed"; exit 1; }
+git reset -q --hard "origin/$B" || { echo "reset to origin/$B failed"; exit 1; }
+echo "Commit: $(git rev-parse HEAD)"
+BUILD=${BUILD:-$(date -u +%y%m%d%H%M)}
+ARCHIVE_DIR=${ARCHIVE_DIR:-$HOME/Library/Developer/Xcode/Archives}
+LOG=$(mktemp /tmp/attn-tf-XXXXXXXX) || exit 1
+ARCHIVE="$ARCHIVE_DIR/Attnwire-$BUILD.xcarchive"
+mkdir -p "$ARCHIVE_DIR"
+AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+echo "Archiving $B (build $BUILD) -> $ARCHIVE"
+xcodebuild archive -project Attnwire.xcodeproj -scheme Attnwire -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+  CURRENT_PROJECT_VERSION="$BUILD" "${AUTH[@]}" > "$LOG" 2>&1 || { echo "ARCHIVE FAILED log=$LOG"; grep -E "error:" "$LOG" | sort -u | head -20; exit 1; }
+echo "Uploading to App Store Connect"
+xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$ARCHIVE_DIR/export-$BUILD" \
+  -exportOptionsPlist "$REPO/scripts/ExportOptions-testflight.plist" "${AUTH[@]}" >> "$LOG" 2>&1
+RC=$?
+echo "EXIT=$RC build=$BUILD log=$LOG"
+grep -E "error:|Upload succeeded|EXPORT SUCCEEDED|EXPORT FAILED" "$LOG" | sort -u | head -20
+exit $RC

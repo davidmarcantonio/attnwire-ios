@@ -1,0 +1,14 @@
+#!/bin/bash
+# attn-shots <outdir> — export screenshot attachments from the newest Attnwire xcresult as <test>-<name>.png
+R=$(ls -td ~/Library/Developer/Xcode/DerivedData/Attnwire-*/Logs/Test/*.xcresult | head -1)
+rm -rf "$1"; mkdir -p "$1"
+xcrun xcresulttool export attachments --path "$R" --output-path "$1" >/dev/null 2>&1
+python3 - "$1" <<'PY'
+import json,os,sys
+d=sys.argv[1]; m=json.load(open(os.path.join(d,'manifest.json')))
+for t in m:
+  for a in t.get('attachments',[]):
+    src=os.path.join(d,a['exportedFileName']); name=a.get('suggestedHumanReadableName','x').split('_')[0]
+    dst=os.path.join(d,(t.get('testIdentifier','').split('/')[-1].replace('()',''))+'-'+name+'.png')
+    if os.path.exists(src): os.rename(src,dst); print(dst)
+PY

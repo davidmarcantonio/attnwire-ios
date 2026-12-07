@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""asc-listing: push Attnwire's App Store listing to App Store Connect with the API key.
+
+Usage:
+  scripts/asc-listing status                 # show what App Store Connect has now
+  scripts/asc-listing push [--dry-run]       # push docs/appstore/metadata.json
+  scripts/asc-listing screenshots <dir>      # replace screenshots from <dir>/<DISPLAY_TYPE>/*.png
+  scripts/asc-listing price-free [--dry-run] # set the base price (USA) to Free
+  scripts/asc-listing attach-build <build> [--dry-run]  # wait for <build> to process, attach it to the version
+  scripts/asc-listing review-notes --device "iPhone 17 Pro" --os "iOS 27.2" [--dry-run]
+                                             # write only the App Review contact and notes
+  scripts/asc-listing review-attach <file> [--dry-run]  # upload a file (e.g. screen recording) to App Review Information
+
+Screenshot folders are named after ASC display types, e.g. APP_IPHONE_67 (6.9" and 6.7",
+1320x2868) and APP_IPAD_PRO_3GEN_129 (13", 2064x2752). Files upload in name order.
+
+Credentials come from ~/.appstoreconnect/attnwire.env (ASC_KEY_ID, ASC_ISSUER_ID) and
+~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8, the same as attn-testflight.
+Standard library only; signs the JWT with the system openssl.
+
+Never submits for review and never changes the version string, builds or territory availability.
+Pricing changes only with the explicit price-free command.
+"""
+import base64, hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
+from pathlib import Path
+
+BUNDLE_ID = "com.davidmarcantonio.attnwire"
+API = "https://api.appstoreconnect.apple.com/v1"
+REPO = Path(__file__).resolve().parent.parent
+META = REPO / "docs/appstore/metadata.json"
+EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED",
+            "WAITING_FOR_REVIEW", "INVALID_BINARY"}
+DRY = "--dry-run" in sys.argv
+# Age rating attributes that are booleans; the rest are NONE/INFREQUENT/... strings (e.g. gamblingSimulated).
+BOOL_AGE_FIELDS = {"advertising", "ageAssurance", "datingAndRelationships", "gambling", "healthOrWellnessTopics",
+                   "lootBox", "messagingAndChat", "parentalControls", "seventeenPlus", "sharedLocation",
+                   "socialMedia", "socialMediaAgeRestricted", "unrestrictedWebAccess", "userGeneratedContent"}
+
+
+def load_env():
+    env_file = Path(os.environ.get("ASC_ENV", Path.home() / ".appstoreconnect/attnwire.env"))
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.removeprefix("export ").strip(), v.strip().strip('"'))
+    kid, iss = os.environ.get("ASC_KEY_ID"), os.environ.get("ASC_ISSUER_ID")
+    if not kid or not iss:
+        sys.exit("set ASC_KEY_ID and ASC_ISSUER_ID (see attn-testflight header)")
+    key = Path(os.environ.get("ASC_KEY_PATH", Path.home() / f".appstoreconnect/private_keys/AuthKey_{kid}.p8"))
+    if not key.exists():
+        sys.exit(f"missing API key file: {key}")
+    return kid, iss, key
+
+
+def b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=")
+
+
+def der_to_raw(sig):
+    # ECDSA DER: 30 len 02 rlen r 02 slen s  ->  r||s, 32 bytes each
+    i = 2 if sig[1] < 0x80 else 2 + (sig[1] & 0x7F)
+    assert sig[i] == 2
+    rlen = sig[i + 1]; r = sig[i + 2:i + 2 + rlen]; i += 2 + rlen
+    assert sig[i] == 2
+    slen = sig[i + 1]; s = sig[i + 2:i + 2 + slen]
+    return r.lstrip(b"\0").rjust(32, b"\0") + s.lstrip(b"\0").rjust(32, b"\0")
+
+
+_token = {"value": None, "exp": 0}
+
+
+def token():
+    if _token["value"] and time.time() < _token["exp"] - 60:
+        return _token["value"]
+    kid, iss, key = load_env()
+    now = int(time.time())
+    head = b64(json.dumps({"alg": "ES256", "kid": kid, "typ": "JWT"}).encode())
+    body = b64(json.dumps({"iss": iss, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"}).encode())
+    msg = head + b"." + body
+    der = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key)], input=msg,
+                         capture_output=True, check=True).stdout
+    _token.update(value=(msg + b"." + b64(der_to_raw(der))).decode(), exp=now + 1100)
+    return _token["value"]
+
+
+def call(method, path, body=None, quiet=False):
+    url = path if path.startswith("http") else API + path
+    if DRY and method != "GET":
+        print(f"  [dry-run] {method} {path} {json.dumps(body)[:300] if body else ''}")
+        return {"data": {"id": "DRYRUN", "attributes": {}}}
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": f"Bearer {token()}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read()
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")
+        if not quiet:
+            print(f"  ! {method} {path} -> HTTP {e.code}: {detail[:6000]}")
+        e.body = detail
+        raise
+
+
+def app():
+    d = call("GET", f"/apps?filter[bundleId]={BUNDLE_ID}")["data"]
+    if not d:
+        sys.exit(f"no app record for {BUNDLE_ID}")
+    return d[0]
+
+
+def editable_version(app_id):
+    vs = call("GET", f"/apps/{app_id}/appStoreVersions?filter[platform]=IOS&limit=10")["data"]
+    for v in vs:
+        if v["attributes"].get("appStoreState") in EDITABLE or v["attributes"].get("appVersionState") in (
+                "PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"):
+            return v
+    sys.exit("no editable iOS version (Prepare for Submission) found")
+
+
+def editable_appinfo(app_id):
+    infos = call("GET", f"/apps/{app_id}/appInfos")["data"]
+    live = {"READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "REPLACED_WITH_NEW_INFO"}
+    for i in infos:
+        st = i["attributes"].get("state") or i["attributes"].get("appStoreState")
+        if st not in live:
+            return i
+    return infos[0]
+
+
+def localization(path, locale):
+    for loc in call("GET", path)["data"]:
+        if loc["attributes"]["locale"] == locale:
+            return loc
+    return None
+
+
+def patch(type_, id_, attrs, rels=None):
+    attrs = {k: v for k, v in attrs.items() if v is not None}
+    body = {"data": {"type": type_, "id": id_, "attributes": attrs}}
+    if rels:
+        body["data"]["relationships"] = rels
+    return call("PATCH", f"/{type_}/{id_}", body)
+
+
+def cmd_status():
+    a = app(); aid = a["id"]
+    print(f"App {a['attributes']['name']} ({aid}) contentRights={a['attributes'].get('contentRightsDeclaration')}")
+    print(f"Price: {price_summary(aid)}")
+    info = editable_appinfo(aid)
+    print(f"AppInfo {info['id']} {info['attributes']}")
+    for loc in call("GET", f"/appInfos/{info['id']}/appInfoLocalizations")["data"]:
+        print(f"  appInfoLocalization {loc['attributes']}")
+    for rel in ("primaryCategory", "secondaryCategory"):
+        try:
+            d = call("GET", f"/appInfos/{info['id']}/{rel}", quiet=True).get("data")
+        except urllib.error.HTTPError:
+            d = None
+        print(f"  {rel}: {d['id'] if d else None}")
+    v = editable_version(aid)
+    print(f"Version {v['id']} {v['attributes']}")
+    b = call("GET", f"/appStoreVersions/{v['id']}/build").get("data")
+    print(f"  build: {b['attributes']['version'] if b else None}")
+    for loc in call("GET", f"/appStoreVersions/{v['id']}/appStoreVersionLocalizations")["data"]:
+        at = loc["attributes"]
+        print(f"  versionLocalization {at['locale']}: " + ", ".join(
+            f"{k}={'set(' + str(len(at[k])) + ')' if at.get(k) else 'EMPTY'}" for k in
+            ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl", "whatsNew")))
+        for s in call("GET", f"/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]:
+            n = len(call("GET", f"/appScreenshotSets/{s['id']}/appScreenshots")["data"])
+            print(f"    screenshots {s['attributes']['screenshotDisplayType']}: {n}")
+    try:
+        ar = call("GET", f"/appInfos/{info['id']}/ageRatingDeclaration", quiet=True)["data"]
+        unset = [k for k, val in ar["attributes"].items() if val is None]
+        print(f"  ageRating unset fields: {unset or 'none'}")
+    except urllib.error.HTTPError:
+        print("  ageRating: not readable")
+    try:
+        rd = call("GET", f"/appStoreVersions/{v['id']}/appStoreReviewDetail", quiet=True).get("data")
+        print(f"  reviewDetail: {rd['attributes'] if rd else None}")
+    except urllib.error.HTTPError:
+        print("  reviewDetail: none")
+
+
+def cmd_push():
+    m = json.loads(META.read_text())
+    loc, ai, vm, rv = m["locale"], m["appInfo"], m["version"], m["review"]
+    a = app(); aid = a["id"]
+    ok = []
+
+    def step(name, fn):
+        try:
+            fn(); ok.append((name, "ok"))
+        except urllib.error.HTTPError as e:
+            ok.append((name, f"FAILED HTTP {e.code}"))
+
+    step("contentRightsDeclaration", lambda: patch("apps", aid, {
+        "contentRightsDeclaration": ai["contentRightsDeclaration"]}))
+
+    info = editable_appinfo(aid)
+
+    def info_loc():
+        l = localization(f"/appInfos/{info['id']}/appInfoLocalizations", loc)
+        attrs = {"name": ai["name"], "subtitle": ai["subtitle"], "privacyPolicyUrl": ai["privacyPolicyUrl"]}
+        if l:
+            patch("appInfoLocalizations", l["id"], attrs)
+        else:
+            call("POST", "/appInfoLocalizations", {"data": {"type": "appInfoLocalizations",
+                "attributes": {"locale": loc, **attrs},
+                "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
+    step("name/subtitle/privacy URL", info_loc)
+
+    def cats():
+        rels = {"primaryCategory": {"data": {"type": "appCategories", "id": ai["primaryCategory"]}}}
+        if ai.get("secondaryCategory"):
+            rels["secondaryCategory"] = {"data": {"type": "appCategories", "id": ai["secondaryCategory"]}}
+        patch("appInfos", info["id"], {}, rels)
+    step("categories", cats)
+
+    def age():
+        ar = call("GET", f"/appInfos/{info['id']}/ageRatingDeclaration")["data"]
+        attrs = {}
+        for k, val in ar["attributes"].items():
+            if k in ("kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride",
+                     "developerAgeRatingInfoUrl"):
+                continue
+            if isinstance(val, bool) or (val is None and k in BOOL_AGE_FIELDS):
+                attrs[k] = False
+            elif val is None or isinstance(val, str):
+                attrs[k] = "NONE"
+        attrs.pop("gracRatingClassificationNumber", None)  # Korea rating number: not a content descriptor
+        # Unset (null) fields don't reveal their type, so guesses can be wrong. Apple's 409 names
+        # each mistyped attribute and the type it expects: correct those and try again.
+        for _ in range(3):
+            try:
+                patch("ageRatingDeclarations", ar["id"], attrs)
+                return
+            except urllib.error.HTTPError as e:
+                errs = json.loads(getattr(e, "body", "") or "{}").get("errors", [])
+                fixed = False
+                for err in errs:
+                    if err.get("code") != "ENTITY_ERROR.ATTRIBUTE.TYPE":
+                        continue
+                    k = err.get("source", {}).get("pointer", "").rsplit("/", 1)[-1]
+                    if k in attrs and "Expected a BOOLEAN" in err.get("detail", ""):
+                        attrs[k] = False; fixed = True
+                    elif k in attrs and "Expected a STRING" in err.get("detail", ""):
+                        attrs[k] = "NONE"; fixed = True
+                if not fixed:
+                    raise
+        patch("ageRatingDeclarations", ar["id"], attrs)
+    if m.get("ageRating", {}).get("allNone"):
+        step("age rating (all none)", age)
+
+    v = editable_version(aid)
+    step("copyright", lambda: patch("appStoreVersions", v["id"], {"copyright": vm["copyright"]}))
+
+    def ver_loc():
+        l = localization(f"/appStoreVersions/{v['id']}/appStoreVersionLocalizations", loc)
+        attrs = {k: vm[k] for k in ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl")}
+        if v["attributes"].get("versionString") != "1.0" and vm.get("whatsNew"):
+            attrs["whatsNew"] = vm["whatsNew"]  # not allowed on an app's first version
+        if l:
+            patch("appStoreVersionLocalizations", l["id"], attrs)
+        else:
+            call("POST", "/appStoreVersionLocalizations", {"data": {"type": "appStoreVersionLocalizations",
+                "attributes": {"locale": loc, **attrs},
+                "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})
+    step("description/keywords/promo/URLs", ver_loc)
+
+    step("App Review contact and notes", lambda: push_review(v, rv))
+
+    print("\nResult:")
+    for name, res in ok:
+        print(f"  {res:>16}  {name}")
+    if any(r != "ok" for _, r in ok):
+        sys.exit(1)
+
+
+PLACEHOLDERS = ("[DEVICE]", "[iOS VERSION]")
+
+
+def review_detail(v, create_attrs=None):
+    try:
+        rd = call("GET", f"/appStoreVersions/{v['id']}/appStoreReviewDetail", quiet=True).get("data")
+    except urllib.error.HTTPError:
+        rd = None
+    if rd or create_attrs is None:
+        return rd
+    return call("POST", "/appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": create_attrs,
+        "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})["data"]
+
+
+def push_review(v, rv, device=None, os_version=None):
+    notes = rv["notes"].replace(" PERMISSION_NOTE", "").replace("PERMISSION_NOTE", "")
+    if device:
+        notes = notes.replace("[DEVICE]", device)
+    if os_version:
+        notes = notes.replace("[iOS VERSION]", os_version)
+    left = [p for p in PLACEHOLDERS if p in notes]
+    if left:
+        sys.exit(f"review notes still contain {left}; pass --device and --os")
+    if len(notes.encode()) > 4000:
+        sys.exit(f"review notes are {len(notes.encode())} bytes; App Store Connect allows 4000")
+    attrs = {"contactFirstName": rv["contactFirstName"], "contactLastName": rv["contactLastName"],
+             "demoAccountRequired": rv["demoAccountRequired"], "notes": notes}
+    for k in ("contactEmail", "contactPhone"):
+        val = rv.get(k) or ""
+        if val.startswith("FROM_ENV:"):
+            load_env()
+            var = val.removeprefix("FROM_ENV:")
+            val = os.environ.get(var, "").strip()
+            if not val:
+                sys.exit(f"{k} comes from {var}; set it in ~/.appstoreconnect/attnwire.env (see attn-testflight header)")
+        if val and "FILL_IN" not in val:
+            attrs[k] = val
+    rd = review_detail(v)
+    if rd:
+        patch("appStoreReviewDetails", rd["id"], attrs)
+    else:
+        review_detail(v, attrs)
+    print(f"  review notes: {len(notes.encode())} bytes")
+
+
+def opt(name):
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        if i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return None
+
+
+def cmd_review_notes():
+    m = json.loads(META.read_text())
+    a = app(); v = editable_version(a["id"])
+    print(f"Version {v['attributes']['versionString']} ({v['attributes'].get('appStoreState')})")
+    push_review(v, m["review"], opt("--device"), opt("--os"))
+    print("Done. Nothing was submitted.")
+
+
+def cmd_review_attach(path):
+    f = Path(path)
+    if not f.is_file():
+        sys.exit(f"no such file: {f}")
+    blob = f.read_bytes()
+    a = app(); v = editable_version(a["id"])
+    rd = review_detail(v)
+    if not rd:
+        sys.exit("no App Review detail yet; run review-notes first")
+    print(f"Uploading {f.name} ({len(blob) / 1e6:.1f} MB) to version {v['attributes']['versionString']}")
+    att = call("POST", "/appStoreReviewAttachments", {"data": {"type": "appStoreReviewAttachments",
+        "attributes": {"fileName": f.name, "fileSize": len(blob)},
+        "relationships": {"appStoreReviewDetail": {"data": {"type": "appStoreReviewDetails", "id": rd["id"]}}}}})["data"]
+    ops = att["attributes"].get("uploadOperations") or []
+    for n, op in enumerate(ops, 1):
+        part = blob[op["offset"]:op["offset"] + op["length"]]
+        hdrs = {h["name"]: h["value"] for h in op.get("requestHeaders", [])}
+        if not DRY:
+            urllib.request.urlopen(urllib.request.Request(op["url"], data=part, method=op["method"],
+                                                          headers=hdrs), timeout=300).read()
+        print(f"  part {n}/{len(ops)}")
+    patch("appStoreReviewAttachments", att["id"], {"uploaded": True,
+                                                   "sourceFileChecksum": hashlib.md5(blob).hexdigest()})
+    if DRY:
+        return
+    for _ in range(60):
+        st = call("GET", f"/appStoreReviewAttachments/{att['id']}")["data"]["attributes"].get("assetDeliveryState") or {}
+        if st.get("state") in ("COMPLETE", "FAILED"):
+            break
+        time.sleep(5)
+    print(f"  attachment state: {st}")
+    if st.get("state") != "COMPLETE":
+        sys.exit(1)
+
+
+def cmd_screenshots(folder):
+    m = json.loads(META.read_text())
+    root = Path(folder)
+    a = app(); v = editable_version(a["id"])
+    l = localization(f"/appStoreVersions/{v['id']}/appStoreVersionLocalizations", m["locale"])
+    if not l:
+        sys.exit("push metadata first (no version localization yet)")
+    sets = {s["attributes"]["screenshotDisplayType"]: s for s in
+            call("GET", f"/appStoreVersionLocalizations/{l['id']}/appScreenshotSets")["data"]}
+    for d in sorted(p for p in root.iterdir() if p.is_dir()):
+        files = sorted(f for f in d.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg"))
+        if not files:
+            continue
+        dtype = d.name
+        print(f"{dtype}: {len(files)} file(s)")
+        s = sets.get(dtype) or call("POST", "/appScreenshotSets", {"data": {"type": "appScreenshotSets",
+            "attributes": {"screenshotDisplayType": dtype},
+            "relationships": {"appStoreVersionLocalization": {"data": {
+                "type": "appStoreVersionLocalizations", "id": l["id"]}}}}})["data"]
+        for old in call("GET", f"/appScreenshotSets/{s['id']}/appScreenshots")["data"]:
+            call("DELETE", f"/appScreenshots/{old['id']}")
+        ids = []
+        for f in files:
+            blob = f.read_bytes()
+            shot = call("POST", "/appScreenshots", {"data": {"type": "appScreenshots",
+                "attributes": {"fileName": f.name, "fileSize": len(blob)},
+                "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": s["id"]}}}}})["data"]
+            for op in shot["attributes"].get("uploadOperations") or []:
+                part = blob[op["offset"]:op["offset"] + op["length"]]
+                hdrs = {h["name"]: h["value"] for h in op.get("requestHeaders", [])}
+                if not DRY:
+                    urllib.request.urlopen(urllib.request.Request(op["url"], data=part, method=op["method"],
+                                                                  headers=hdrs), timeout=120).read()
+            patch("appScreenshots", shot["id"], {"uploaded": True,
+                                                 "sourceFileChecksum": hashlib.md5(blob).hexdigest()})
+            ids.append(shot["id"]); print(f"  uploaded {f.name}")
+        call("PATCH", f"/appScreenshotSets/{s['id']}/relationships/appScreenshots",
+             {"data": [{"type": "appScreenshots", "id": i} for i in ids]})
+    print("Screenshots process asynchronously; run `status` in a minute to confirm.")
+
+
+def price_summary(app_id):
+    try:
+        sched = call("GET", f"/apps/{app_id}/appPriceSchedule?include=baseTerritory", quiet=True).get("data")
+    except urllib.error.HTTPError:
+        return "no price schedule"
+    if not sched:
+        return "no price schedule"
+    try:
+        prices = call("GET", f"/appPriceSchedules/{sched['id']}/manualPrices?include=appPricePoint,territory",
+                      quiet=True)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:  # no schedule yet: Apple answers with a placeholder whose prices don't exist
+            return "no price set"
+        raise
+    points = {i["id"]: i["attributes"] for i in prices.get("included", []) if i["type"] == "appPricePoints"}
+    out = []
+    for pr in prices["data"]:
+        pp = (pr.get("relationships", {}).get("appPricePoint", {}).get("data") or {}).get("id")
+        terr = (pr.get("relationships", {}).get("territory", {}).get("data") or {}).get("id")
+        at = points.get(pp, {})
+        out.append(f"{terr or '?'} customerPrice={at.get('customerPrice')} start={pr['attributes'].get('startDate')}")
+    return f"schedule {sched['id']}: " + ("; ".join(out) or "no manual prices")
+
+
+def cmd_price_free():
+    a = app(); aid = a["id"]
+    print(f"Before: {price_summary(aid)}")
+    free, url = None, f"/apps/{aid}/appPricePoints?filter[territory]=USA&limit=200"
+    while url and not free:
+        page = call("GET", url)
+        free = next((p for p in page["data"] if float(p["attributes"]["customerPrice"]) == 0.0), None)
+        url = page.get("links", {}).get("next")
+    if not free:
+        sys.exit("no USA price point with customerPrice 0.0")
+    print(f"USA free price point: {free['id']}")
+    call("POST", "/appPriceSchedules", {
+        "data": {"type": "appPriceSchedules", "relationships": {
+            "app": {"data": {"type": "apps", "id": aid}},
+            "baseTerritory": {"data": {"type": "territories", "id": "USA"}},
+            "manualPrices": {"data": [{"type": "appPrices", "id": "${price-free}"}]}}},
+        "included": [{"type": "appPrices", "id": "${price-free}", "attributes": {"startDate": None},
+                      "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": free["id"]}}}}]})
+    if not DRY:
+        print(f"After: {price_summary(aid)}")
+
+
+def cmd_attach_build(number):
+    a = app(); aid = a["id"]
+    v = editable_version(aid)
+    vs = v["attributes"]["versionString"]
+    q = f"/builds?filter[app]={aid}&filter[version]={number}&filter[preReleaseVersion.version]={vs}&limit=1"
+    deadline = time.time() + 45 * 60
+    while True:
+        d = call("GET", q)["data"]
+        state = d[0]["attributes"].get("processingState") if d else "NOT_FOUND"
+        print(f"build {vs} ({number}): {state}", flush=True)
+        if state == "VALID":
+            break
+        if state in ("FAILED", "INVALID") or time.time() > deadline:
+            sys.exit(f"build {number} is {state}; not attaching")
+        time.sleep(60)
+    b = d[0]
+    enc = b["attributes"].get("usesNonExemptEncryption")
+    print(f"usesNonExemptEncryption={enc} (False means no export compliance questions)")
+    call("PATCH", f"/appStoreVersions/{v['id']}/relationships/build", {"data": {"type": "builds", "id": b["id"]}})
+    if not DRY:
+        got = call("GET", f"/appStoreVersions/{v['id']}/build").get("data")
+        print(f"Version {vs} build: {got['attributes']['version'] if got else None}")
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if a != "--dry-run"]
+    for flag in ("--device", "--os"):
+        if flag in args:
+            i = args.index(flag); del args[i:i + 2]
+    if not args or args[0] not in ("status", "push", "screenshots", "price-free", "attach-build", "review-notes", "review-attach"):
+        sys.exit(__doc__)
+    if args[0] == "status":
+        cmd_status()
+    elif args[0] == "push":
+        cmd_push()
+    elif args[0] == "price-free":
+        cmd_price_free()
+    elif args[0] == "review-notes":
+        cmd_review_notes()
+    elif args[0] == "review-attach":
+        if len(args) < 2:
+            sys.exit("usage: asc-listing review-attach <file>")
+        cmd_review_attach(args[1])
+    elif args[0] == "attach-build":
+        if len(args) < 2:
+            sys.exit("usage: asc-listing attach-build <build>")
+        cmd_attach_build(args[1])
+    else:
+        if len(args) < 2:
+            sys.exit("usage: asc-listing screenshots <dir>")
+        cmd_screenshots(args[1])

@@ -1,0 +1,510 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		2B0F084BDD92BB7726033A63 = {isa = PBXBuildFile; productRef = A15160EA373DFB985D8F7A6D; };
+		7A11D6E0C0FFEE000000000B = {isa = PBXBuildFile; productRef = 7A11D6E0C0FFEE000000000A; };
+		7A11D6E0C0FFEE000000000D = {isa = PBXBuildFile; fileRef = 7A11D6E0C0FFEE0000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7A11D6E0C0FFEE000000000F = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595;
+			proxyType = 1;
+			remoteGlobalIDString = 7A11D6E0C0FFEE0000000001;
+			remoteInfo = AttnwireWidgets;
+		};
+		7A11D6E0C0FFEE000000000C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = ( 7A11D6E0C0FFEE000000000D, );
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A11D6E0C0FFEE0000000002 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AttnwireWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A11D6E0C0FFEE0000000003 /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		7A11D6E0C0FFEE0000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (  ); runOnlyForDeploymentPostprocessing = 0; };
+		7A11D6E0C0FFEE0000000005 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( 7A11D6E0C0FFEE000000000B, ); runOnlyForDeploymentPostprocessing = 0; };
+		7A11D6E0C0FFEE0000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (  ); runOnlyForDeploymentPostprocessing = 0; };
+		7A11D6E0C0FFEE000000000E = {isa = PBXTargetDependency; target = 7A11D6E0C0FFEE0000000001; targetProxy = 7A11D6E0C0FFEE000000000F; };
+		7A11D6E0C0FFEE0000000001 /* AttnwireWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7A11D6E0C0FFEE0000000007;
+			buildPhases = ( 7A11D6E0C0FFEE0000000004, 7A11D6E0C0FFEE0000000005, 7A11D6E0C0FFEE0000000006, );
+			buildRules = ( );
+			dependencies = (  );
+			fileSystemSynchronizedGroups = ( 7A11D6E0C0FFEE0000000003, );
+			name = AttnwireWidgets;
+			packageProductDependencies = ( 7A11D6E0C0FFEE000000000A, );
+			productName = AttnwireWidgets;
+			productReference = 7A11D6E0C0FFEE0000000002;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7A11D6E0C0FFEE000000000A = {isa = XCSwiftPackageProductDependency; productName = HuggingNewsKit; };
+		E6E7AF31BE1212E542C009DD = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595;
+			proxyType = 1;
+			remoteGlobalIDString = F495B914FDA58E598BF95849;
+			remoteInfo = Attnwire;
+		};
+		887887DA70E31D219D95BDC2 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595;
+			proxyType = 1;
+			remoteGlobalIDString = F495B914FDA58E598BF95849;
+			remoteInfo = Attnwire;
+		};
+		F3F880C400493FDFBB80531C = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Attnwire.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		969FF417E627E2ED77BFEFBC = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		235DCE6835D1E7956E1756D8 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6CB77480E0F0214B7AC1764B /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		D878D77CE5E777B198A71DBB /* AppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AppTests;
+			sourceTree = "<group>";
+		};
+		5A90CB23A10D7ADC74BEF5AB /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		B4FF0E2836F572E9833077A2 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ( 2B0F084BDD92BB7726033A63, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC0A271443D29FD72D6F98AD = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B1085281CBE547D12778288 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FAD58DE7366495DB4650CFEF = {
+			isa = PBXGroup;
+			children = ( 6CB77480E0F0214B7AC1764B, 7A11D6E0C0FFEE0000000003, D878D77CE5E777B198A71DBB, 5A90CB23A10D7ADC74BEF5AB, 86024CAD1E83101D97359D73, );
+			sourceTree = "<group>";
+		};
+		86024CAD1E83101D97359D73 /* Products */ = {
+			isa = PBXGroup;
+			children = ( F3F880C400493FDFBB80531C, 7A11D6E0C0FFEE0000000002, 969FF417E627E2ED77BFEFBC, 235DCE6835D1E7956E1756D8, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F495B914FDA58E598BF95849 /* Attnwire */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1773174A5C7C88002F6F97AA;
+			buildPhases = ( C0A67626BF6F705A21EFAAD9, B4FF0E2836F572E9833077A2, 606AB461C121AA4AC2B6C968, 7A11D6E0C0FFEE000000000C, );
+			buildRules = ( );
+			dependencies = ( 7A11D6E0C0FFEE000000000E, );
+			fileSystemSynchronizedGroups = ( 6CB77480E0F0214B7AC1764B, );
+			name = Attnwire;
+			packageProductDependencies = ( A15160EA373DFB985D8F7A6D, );
+			productName = Attnwire;
+			productReference = F3F880C400493FDFBB80531C;
+			productType = "com.apple.product-type.application";
+		};
+		40B250BD2093AC8286CCE7FB /* AppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4C6370EF96C22D9560BA1AFC;
+			buildPhases = ( 3F5664B1E6AB1C99CF428F5C, EC0A271443D29FD72D6F98AD, B2800747D447CC1CE91C80D2, );
+			buildRules = ( );
+			dependencies = ( 3F09AD67431AD620CB99910A, );
+			fileSystemSynchronizedGroups = ( D878D77CE5E777B198A71DBB, );
+			name = AppTests;
+			packageProductDependencies = (  );
+			productName = AppTests;
+			productReference = 969FF417E627E2ED77BFEFBC;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5C731318E3B897A2A6A8F349 /* UITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9758B443A264344EC6B7739F;
+			buildPhases = ( 9F4F6564C1FC41F19A6F1F79, 8B1085281CBE547D12778288, A5D4504B047439F6B1D893CE, );
+			buildRules = ( );
+			dependencies = ( F2EE96728CC734F1D4DF2320, );
+			fileSystemSynchronizedGroups = ( 5A90CB23A10D7ADC74BEF5AB, );
+			name = UITests;
+			packageProductDependencies = (  );
+			productName = UITests;
+			productReference = 235DCE6835D1E7956E1756D8;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					F495B914FDA58E598BF95849 = { CreatedOnToolsVersion = 27.2; };
+					40B250BD2093AC8286CCE7FB = { CreatedOnToolsVersion = 27.2; TestTargetID = F495B914FDA58E598BF95849; };
+					5C731318E3B897A2A6A8F349 = { CreatedOnToolsVersion = 27.2; TestTargetID = F495B914FDA58E598BF95849; };
+					7A11D6E0C0FFEE0000000001 = { CreatedOnToolsVersion = 27.2; };
+				};
+			};
+			buildConfigurationList = 59F5F22D41B812F7056F08DE;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = ( en, Base, );
+			mainGroup = FAD58DE7366495DB4650CFEF;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = ( DCE6DCD9CBEDFFC71950EF11, );
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86024CAD1E83101D97359D73;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = ( F495B914FDA58E598BF95849, 7A11D6E0C0FFEE0000000001, 40B250BD2093AC8286CCE7FB, 5C731318E3B897A2A6A8F349, );
+		};
+		606AB461C121AA4AC2B6C968 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2800747D447CC1CE91C80D2 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5D4504B047439F6B1D893CE = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0A67626BF6F705A21EFAAD9 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3F5664B1E6AB1C99CF428F5C = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9F4F6564C1FC41F19A6F1F79 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (  );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3F09AD67431AD620CB99910A = {
+			isa = PBXTargetDependency;
+			target = F495B914FDA58E598BF95849;
+			targetProxy = E6E7AF31BE1212E542C009DD;
+		};
+		F2EE96728CC734F1D4DF2320 = {
+			isa = PBXTargetDependency;
+			target = F495B914FDA58E598BF95849;
+			targetProxy = 887887DA70E31D219D95BDC2;
+		};
+		7E2E62364756075E3D2DD1A0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A1EE4A66773093EE3A079621 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1BE0FBFE753E2BE65AFF244C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Mono AppIcon-Night";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Attnwire.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Attnwire;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		2212ACEC9259249F71295013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Mono AppIcon-Night";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Attnwire.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Attnwire;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C532822751536E872F9FF038 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Attnwire.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Attnwire";
+			};
+			name = Debug;
+		};
+		F2D7948449CEF1530C6B35B5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Attnwire.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Attnwire";
+			};
+			name = Release;
+		};
+		3BAC10CF16A328CD5DA4FEFA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Attnwire;
+			};
+			name = Debug;
+		};
+		58F868008C21893D94DF690B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Attnwire;
+			};
+			name = Release;
+		};
+		7A11D6E0C0FFEE0000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AttnwireWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Attnwire;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7A11D6E0C0FFEE0000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AttnwireWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = JK9VDUH488;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Attnwire;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.davidmarcantonio.attnwire.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7A11D6E0C0FFEE0000000007 = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( 7A11D6E0C0FFEE0000000008, 7A11D6E0C0FFEE0000000009, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		59F5F22D41B812F7056F08DE = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( 7E2E62364756075E3D2DD1A0, A1EE4A66773093EE3A079621, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1773174A5C7C88002F6F97AA = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( 1BE0FBFE753E2BE65AFF244C, 2212ACEC9259249F71295013, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4C6370EF96C22D9560BA1AFC = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( C532822751536E872F9FF038, F2D7948449CEF1530C6B35B5, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9758B443A264344EC6B7739F = {
+			isa = XCConfigurationList;
+			buildConfigurations = ( 3BAC10CF16A328CD5DA4FEFA, 58F868008C21893D94DF690B, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DCE6DCD9CBEDFFC71950EF11 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/HuggingNewsKit;
+		};
+		A15160EA373DFB985D8F7A6D = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HuggingNewsKit;
+		};
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595;
+}

@@ -1,0 +1,26 @@
+#!/bin/bash
+# attn-test <branch> [xcodebuild args...] — sync <branch> to origin, run xcodebuild test, print a summary.
+# Simulator: DEST='platform=iOS Simulator,name=…,OS=…' (default iPhone 17e iOS 26.5). Full log: /tmp/attn-XXXXXXXX (mktemp).
+# Prints SHA=<commit actually tested>; attn-ship merges only that commit.
+# Warning: hard-resets the working copy to origin/<branch>. Runs take 2–4 min.
+# Runs the checked-out Xcode project's build phases on this machine: only use it on branches you trust.
+set -uo pipefail
+REPO=${ATTN_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
+cd "$REPO" || exit 1
+B=${1:?usage: attn-test <branch> [xcodebuild args...]}; shift
+# Fail closed: never test (or report on) a stale or wrong checkout.
+git fetch -q origin "$B" || { echo "EXIT=1 fetch of origin/$B failed"; exit 1; }
+git checkout -q "$B" 2>/dev/null || git checkout -q -b "$B" "origin/$B" || { echo "EXIT=1 checkout of $B failed"; exit 1; }
+git reset -q --hard "origin/$B" || { echo "EXIT=1 reset to origin/$B failed"; exit 1; }
+SHA=$(git rev-parse HEAD)
+DEST=${DEST:-'platform=iOS Simulator,name=iPhone 17e,OS=26.5'}
+# mktemp creates the file with O_EXCL and mode 600, so a pre-planted symlink can't redirect the log.
+LOG=$(mktemp /tmp/attn-XXXXXXXX) || exit 1
+xcodebuild test -project Attnwire.xcodeproj -scheme Attnwire -destination "$DEST" "$@" > "$LOG" 2>&1
+RC=$?
+echo "EXIT=$RC log=$LOG"
+echo "SHA=$SHA"
+grep -E "error:|warning: .*(Sendable|actor|isolated)" "$LOG" | sort -u | head -30
+grep -E "✘|failed|Failing tests|TEST (SUCCEEDED|FAILED)|\*\* BUILD" "$LOG" | grep -v "^$" | head -30
+grep -ciE "Test case .* passed" "$LOG" | sed 's/^/passed cases: /'
+exit $RC
