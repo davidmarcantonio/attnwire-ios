@@ -22,6 +22,13 @@ import WidgetKit
         if changed { WidgetCenter.shared.reloadTimelines(ofKind: "TLDRWidget") }
     }
 
+    /// Store screenshot runs (`-UITestStubAPI`) stamp the widget's copy 9:41, matching the overridden status bar.
+    /// The next 9:41 at or after now, so the widget still treats the fixture copy as fresh and never fetches.
+    static func widgetFetchedAt(_ date: Date, stub: Bool = ProcessInfo.processInfo.arguments.contains("-UITestStubAPI")) -> Date {
+        guard stub, let today = Calendar.current.date(bySettingHour: 9, minute: 41, second: 0, of: date) else { return date }
+        return today >= date ? today : Calendar.current.date(byAdding: .day, value: 1, to: today) ?? date
+    }
+
     func load() async {
         do {
             let result = try await api.cachedTLDR()
@@ -29,7 +36,7 @@ import WidgetKit
             isStale = result.isStale
             fetchedAt = result.fetchedAt
             state = .loaded
-            if !result.isStale { Self.shareWithWidget(result.value, fetchedAt: result.fetchedAt) }
+            if !result.isStale { Self.shareWithWidget(result.value, fetchedAt: Self.widgetFetchedAt(result.fetchedAt)) }
         } catch APIError.notYetAvailable {
             state = .notYetAvailable
         } catch APIError.offline, APIError.timeout {
