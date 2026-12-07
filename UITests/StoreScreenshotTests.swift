@@ -22,19 +22,19 @@ final class StoreScreenshotTests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.buttons["Next tweet"].waitForExistence(timeout: 10))
         settle()
-        shot("02-story")
+        shot("03-story")
 
         app.buttons["TL;DR"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quillon AI countersues'")).firstMatch
             .waitForExistence(timeout: 10))
         settle()
-        shot("03-tldr")
+        shot("04-tldr")
 
         app.buttons["Trending"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1, Lumora' OR label BEGINSWITH 'Lumora'"))
             .firstMatch.waitForExistence(timeout: 10))
         settle()
-        shot("04-trending")
+        shot("05-trending")
 
         app.buttons["Search"].firstMatch.tap()
         let field = app.searchFields.firstMatch
@@ -44,7 +44,52 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Meridian'")).firstMatch
             .waitForExistence(timeout: 10))
         settle()
-        shot("05-search")
+        shot("06-search")
+
+        // The TL;DR tab above shared its bullets with the widget; put the large TL;DR widget on the Home Screen.
+        addTLDRWidget()
+        shot("02-widget")
+    }
+
+    /// Adds the large TL;DR widget to the first Home Screen page through SpringBoard's widget gallery.
+    @MainActor private func addTLDRWidget() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        let pages = springboard.pageIndicators.firstMatch
+        var swipes = 0
+        while pages.exists, !(pages.value as? String ?? "").hasPrefix("Page 1 ") && swipes < 5 {
+            springboard.swipeRight(); swipes += 1
+            Thread.sleep(forTimeInterval: 1)
+        }
+        // Long-press an empty spot near the bottom of the page to enter edit mode.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78)).press(forDuration: 2)
+        let edit = springboard.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        removeOtherWidgets(springboard)
+        edit.tap()
+        let add = springboard.buttons["Add Widget"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let search = springboard.searchFields["Search Widgets"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Attnwire")
+        let cell = springboard.cells["Attnwire"].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        cell.tap()
+        // The gallery pages through Small, Medium and Large.
+        let large = springboard.buttons.matching(NSPredicate(format: "label == 'Attnwire, TL;DR' AND value CONTAINS 'Large'")).firstMatch
+        var tries = 0
+        while !large.waitForExistence(timeout: 2) && tries < 4 {
+            springboard.swipeLeft(); tries += 1
+        }
+        XCTAssertTrue(large.exists, "Large TL;DR widget not found in the gallery")
+        springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+        let done = springboard.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        Thread.sleep(forTimeInterval: 4)  // let the widget render its timeline
     }
 
     /// iPad simulators start in windowed multitasking, which draws a resize grabber in the window's corner.
@@ -67,6 +112,20 @@ final class StoreScreenshotTests: XCTestCase {
         guard full.waitForExistence(timeout: 5) else { shot("zz-settings-debug"); return }
         full.tap()
         Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Clears the simulator's stock widgets from the visible page. Apple's News widget shows live headlines,
+    /// which must not end up in store screenshots, and the TL;DR widget reads better on its own.
+    @MainActor private func removeOtherWidgets(_ springboard: XCUIApplication) {
+        let screen = springboard.windows.firstMatch.frame
+        for _ in 0..<8 {
+            let widgets = springboard.icons.matching(NSPredicate(format: "value BEGINSWITH 'Widget'")).allElementsBoundByIndex
+            guard let widget = widgets.first(where: { screen.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }) else { return }
+            widget.buttons["DeleteButton"].firstMatch.tap()
+            let remove = springboard.buttons["Remove"].firstMatch
+            if remove.waitForExistence(timeout: 3) { remove.tap() }
+            Thread.sleep(forTimeInterval: 1)
+        }
     }
 
     /// Let scroll-edge effects and image loads finish so the frame is clean.

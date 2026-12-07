@@ -62,7 +62,7 @@ for t in json.load(open(os.path.join(src,'manifest.json'))):
     print(out, w, h)
     if want and (w,h) not in want: sys.exit(f"{out} is {w}x{h}, App Store Connect wants one of {want}")
 n=len([f for f in os.listdir(dst) if f.endswith('.jpg')])
-if n!=5: sys.exit(f"{dst}: expected 5 screenshots, got {n} (was the test skipped?)")
+if n!=6: sys.exit(f"{dst}: expected 6 screenshots, got {n} (was the test skipped?)")
 PY
 }
 run APP_IPHONE_67 "$IPHONE_TYPE" && run APP_IPAD_PRO_3GEN_129 "$IPAD_TYPE" &&
