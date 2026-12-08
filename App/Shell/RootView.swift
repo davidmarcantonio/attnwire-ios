@@ -23,6 +23,12 @@ struct RootView: View {
             ?? (ProcessInfo.processInfo.arguments.contains("-UITestDarkMode") ? .dark : nil)
     }
 
+    /// The Accent setting, or the one UI tests pass with `-UITestAccent <name>` (for screenshots).
+    private var accentColor: Color {
+        let override = UserDefaults.standard.string(forKey: "UITestAccent").flatMap(PreferencesValues.Accent.init(rawValue:))
+        return (override ?? prefs.values.accent).color
+    }
+
     var body: some View {
         @Bindable var prefs = prefs
         TabView(selection: visibleSelection) {
@@ -66,11 +72,11 @@ struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tint(prefs.values.accent.color)
+        .tint(accentColor)
         .preferredColorScheme(colorScheme)
         .sheet(isPresented: $showSettings) {
             SettingsView()
-                .tint(prefs.values.accent.color)
+                .tint(accentColor)
                 .preferredColorScheme(colorScheme)
         }
         .linkHandling()
@@ -85,7 +91,7 @@ struct RootView: View {
                     .storyDestinations()
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { linkedStory = nil } } }
             }
-            .tint(prefs.values.accent.color)
+            .tint(accentColor)
             .preferredColorScheme(colorScheme)
         }
         .onChange(of: hasSidebar) { _, shown in

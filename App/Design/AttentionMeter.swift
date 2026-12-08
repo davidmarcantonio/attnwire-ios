@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// The 7-cell attention meter, taken from the app icon's 7x7 grid. More lit cells = more tweets.
+/// Lit cells use the tint (the reader's accent colour); unlit cells are neutral grey.
 /// Decorative: callers always show the tweet count as text too, so it is hidden from VoiceOver.
 struct AttentionMeter: View {
     enum Axis { case vertical, horizontal }
@@ -57,7 +58,7 @@ struct AttentionMeter: View {
         let shape = RoundedRectangle(cornerRadius: min(width, height) / 3, style: .continuous)
         return Group {
             if index < lit {
-                shape.fill(Color.meterOn)
+                shape.fill(.tint)
             } else if noColorOnly {
                 shape.strokeBorder(Color.mutedText, lineWidth: 1)
             } else {
