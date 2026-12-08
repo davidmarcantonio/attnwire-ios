@@ -22,6 +22,10 @@ nonisolated struct FixtureTransport: HTTPTransport {
         if name == "chain", ProcessInfo.processInfo.arguments.contains("-UITestLongTimeline") {
             data = Self.stretchChain(data, to: 39)
         }
+        // `-UITestManyTweets` gives it a busy story's first page: 100 tweets of 237.
+        if name == "tweets", ProcessInfo.processInfo.arguments.contains("-UITestManyTweets") {
+            data = Self.stretchTweets(data, to: 100, total: 237)
+        }
         return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
 
@@ -36,6 +40,20 @@ nonisolated struct FixtureTransport: HTTPTransport {
             return s
         }
         root["stories"] = extra + stories
+        return (try? JSONSerialization.data(withJSONObject: root)) ?? data
+    }
+
+    /// Repeats the tweets (with unique ids) until the page has `count`, and reports `total` on the server.
+    static func stretchTweets(_ data: Data, to count: Int, total: Int) -> Data {
+        guard var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tweets = root["tweets"] as? [[String: Any]], !tweets.isEmpty, tweets.count < count else { return data }
+        root["tweets"] = (0..<count).map { i -> [String: Any] in
+            var t = tweets[i % tweets.count]
+            if i >= tweets.count { t["tweetId"] = "\(t["tweetId"] as? String ?? "t")-\(i)" }
+            return t
+        }
+        root["total"] = total
+        root["truncated"] = true
         return (try? JSONSerialization.data(withJSONObject: root)) ?? data
     }
 

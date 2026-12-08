@@ -185,10 +185,14 @@ struct StoryPageSection: View {
                                                   set: { prefs.values.timelineDisplay = $0; prefs.values.timelineFolds = [] })) {
                 ForEach(PreferencesValues.TimelineDisplay.allCases, id: \.self) { Text($0.label).tag($0) }
             }
+            Picker("Tweets", selection: Binding(get: { prefs.values.tweetsDisplay },
+                                                set: { prefs.values.tweetsDisplay = $0; prefs.values.tweetChoices = [] })) {
+                ForEach(PreferencesValues.TweetsDisplay.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
         } header: {
             Text("Story Page")
         } footer: {
-            Text("Sets how timelines start. Collapse When Long folds timelines with more than \(PreferencesValues.TimelineDisplay.automaticLimit) versions. Tapping a timeline's heading opens or folds it for that story only.")
+            Text("Sets how timelines and tweets start. Collapse When Long folds timelines with more than \(PreferencesValues.TimelineDisplay.automaticLimit) versions. Key Tweets shows the tweets HuggingNews picks for each story, with Show All below them. Tapping a section's heading opens or folds it for that story only.")
         }
     }
 }

@@ -117,7 +117,7 @@ struct StoryView: View {
         .refreshable { await model?.load() }
         .keepsReadingAnchor(proxy) { readingOrder.first { onScreen.contains($0) } }
         .accessibilityRotor("Tweets") {
-            ForEach(model?.tweets ?? []) { tweet in
+            ForEach(model.map { $0.shownTweets(tweetsDisplay($0)) } ?? []) { tweet in
                 AccessibilityRotorEntry(Text(tweet.authorDisplayName ?? "@\(tweet.authorHandle)"), id: tweet.id, in: rotorSpace)
             }
         }
@@ -208,9 +208,13 @@ struct StoryView: View {
         prefs.values.storySections.flatMap { section -> [String] in
             switch section {
             case .timeline: model.showsTimeline ? ["timeline"] : []
-            case .tweets: model.tweets.map(\.id)
+            case .tweets: model.shownTweets(tweetsDisplay(model)).map(\.id)
             }
         }
+    }
+
+    private func tweetsDisplay(_ model: StoryModel) -> PreferencesValues.TweetsDisplay {
+        prefs.values.tweetsDisplay(story: model.slug)
     }
 
     private func savePosition() {

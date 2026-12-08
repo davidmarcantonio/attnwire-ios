@@ -96,6 +96,56 @@ struct StoryModelTests {
         #expect(m.tweets.count == 4)
     }
 
+    @Test func keyTweetsComeFromTheStoryAndShowPerMode() async {
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .fixture("tweets"),
+        ])
+        let m = model(t)
+        await m.load()
+        #expect(m.keyTweets.count == 4)
+        #expect(m.keyTweets.first?.role == "source")
+        #expect(m.allTweetCount >= 17)
+        #expect(m.shownTweets(.keyTweets).map(\.id) == m.keyTweets.map(\.id))
+        #expect(m.shownTweets(.all).count == 17)
+        #expect(m.shownTweets(.collapsed).isEmpty)
+        #expect(m.effectiveDisplay(.keyTweets) == .keyTweets)
+    }
+
+    @Test func keyTweetsModeFallsBackToAllWithoutPicks() async throws {
+        // The same story with its picks removed, as an older or quieter story may come.
+        var story = try #require(try JSONSerialization.jsonObject(with: fixtureData("story")) as? [String: Any])
+        story["selectedTweets"] = []
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .json(String(decoding: try JSONSerialization.data(withJSONObject: story), as: UTF8.self)),
+            "/chain": .fixture("chain"),
+            "/tweets": .fixture("tweets"),
+        ])
+        let m = model(t)
+        await m.load()
+        #expect(m.keyTweets.isEmpty)
+        #expect(m.effectiveDisplay(.keyTweets) == .all)
+        #expect(m.shownTweets(.keyTweets).count == 17)
+    }
+
+    @Test func keyTweetsBorrowDisplayNamesFromTheFullList() async throws {
+        // Put the first pick into the full list with a display name; the pick itself has none.
+        let storyJSON = try #require(try JSONSerialization.jsonObject(with: fixtureData("story")) as? [String: Any])
+        let pick = try #require((storyJSON["selectedTweets"] as? [[String: Any]])?.first)
+        var tweets = try #require(try JSONSerialization.jsonObject(with: fixtureData("tweets")) as? [String: Any])
+        var named = pick; named["authorDisplayName"] = "Named Author"
+        tweets["tweets"] = [named] + (tweets["tweets"] as? [[String: Any]] ?? [])
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .json(String(decoding: try JSONSerialization.data(withJSONObject: tweets), as: UTF8.self)),
+        ])
+        let m = model(t)
+        await m.load()
+        #expect(m.keyTweets.first?.authorDisplayName == "Named Author")
+    }
+
     @Test func opensMarkReadPerPreference() throws {
         let ctx = ModelContext(try ModelContainer.app(inMemory: true))
         StoryModel.didOpen("a", markRead: .onOpen, in: ctx)

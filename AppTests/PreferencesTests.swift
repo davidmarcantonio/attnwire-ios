@@ -99,6 +99,29 @@ struct PreferencesTests {
         #expect(newer.timelineDisplay == .automatic)
     }
 
+    @Test func tweetsDefaultToKeyTweetsWithPerStoryChoices() throws {
+        var v = PreferencesValues()
+        #expect(v.tweetsDisplay == .keyTweets)
+        #expect(v.tweetsDisplay(story: "a") == .keyTweets)
+        v.setTweets(story: "a", display: .all)
+        v.setTweets(story: "b", display: .collapsed)
+        v.setTweets(story: "a", display: .collapsed)
+        #expect(v.tweetsDisplay(story: "a") == .collapsed)
+        #expect(v.tweetChoices.map(\.story) == ["b", "a"]) // a choice moves to the end when changed
+        v.tweetsDisplay = .all
+        #expect(v.tweetsDisplay(story: "c") == .all)          // untouched stories follow the setting
+
+        for i in 0..<(PreferencesValues.tweetChoiceLimit + 5) { v.setTweets(story: "s\(i)", display: .all) }
+        #expect(v.tweetChoices.count == PreferencesValues.tweetChoiceLimit)
+        #expect(v.tweetChoices.first?.story == "s5")
+
+        // A 1.1.1 blob has no tweet keys; a newer one may name a mode this build doesn't know.
+        let old = try JSONDecoder().decode(PreferencesValues.self, from: Data(#"{"timelineDisplay":"collapsed"}"#.utf8))
+        #expect(old.tweetsDisplay == .keyTweets && old.tweetChoices.isEmpty && old.timelineDisplay == .collapsed)
+        let newer = try JSONDecoder().decode(PreferencesValues.self, from: Data(#"{"tweetsDisplay":"lastHour"}"#.utf8))
+        #expect(newer.tweetsDisplay == .keyTweets)
+    }
+
     /// A newer app adds "comments". This build must not drop it when the reader reorders here.
     @Test func unknownSectionKeepsItsPlaceWhenReordering() {
         var v = PreferencesValues()

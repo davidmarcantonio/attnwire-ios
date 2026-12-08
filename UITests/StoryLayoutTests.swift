@@ -86,13 +86,82 @@ final class StoryLayoutTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
 
         openStory(app)
-        let tweetsHeading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Tweets'")).firstMatch
+        let tweetsHeading = app.buttons["tweets-toggle"]
         XCTAssertTrue(tweetsHeading.waitForExistence(timeout: 10))
         let toggle = app.buttons["timeline-toggle"]
-        // The timeline sits below every tweet, so scroll until it shows up.
+        // The timeline sits below the key tweets, so scroll until it shows up.
         for _ in 0..<40 where !toggle.isHittable { app.swipeUp() }
         XCTAssertTrue(toggle.isHittable)
         XCTAssertLessThan(tweetsHeading.frame.minY, toggle.frame.minY, "Tweets should come before the timeline")
+    }
+
+    /// Key Tweets: Show All opens every tweet for this story, Show Key Tweets goes back, the heading folds to a preview.
+    @MainActor func testKeyTweetsShowAllAndFold() throws {
+        let app = launch(["-UITestTweetsFirst", "-UITestManyTweets"])
+        openStory(app)
+        let showAll = app.buttons["tweets-show-all"]
+        for _ in 0..<12 where !showAll.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(showAll.isHittable, "Key Tweets should end in Show All")
+        XCTAssertTrue(showAll.label.contains("237"), "Show All should count every tweet: \(showAll.label)")
+        let toggle = app.buttons["timeline-toggle"]
+        for _ in 0..<3 where !toggle.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(toggle.isHittable, "The timeline should follow right after the key tweets")
+
+        showAll.tap()
+        let showKey = app.buttons["tweets-show-key"]
+        for _ in 0..<12 where !showKey.isHittable { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(showKey.waitForHittable(timeout: 5))
+        XCTAssertFalse(app.buttons["tweets-show-all"].exists)
+        showKey.tap()
+        XCTAssertTrue(app.buttons["tweets-show-all"].waitForExistence(timeout: 5))
+
+        let heading = app.buttons["tweets-toggle"]
+        for _ in 0..<12 where !heading.isHittable { app.swipeDown(velocity: .slow) }
+        heading.tap()
+        let preview = app.buttons["tweets-preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "Folded tweets should show a preview")
+        XCTAssertEqual(heading.value as? String, "Collapsed")
+        XCTAssertFalse(app.buttons["tweets-show-all"].exists)
+        preview.tap()
+        XCTAssertTrue(app.buttons["tweets-show-all"].waitForExistence(timeout: 5))
+    }
+
+    /// Before and after screens for review: All Tweets (the 1.1 behaviour), Key Tweets, folded, and Settings.
+    @MainActor func testKeyTweetsScreenshotsLight() throws { try keyTweetsScreenshots([], "light") }
+    @MainActor func testKeyTweetsScreenshotsDark() throws { try keyTweetsScreenshots(["-UITestDarkMode"], "dark") }
+
+    @MainActor private func keyTweetsScreenshots(_ args: [String], _ mode: String) throws {
+        var app = launch(["-UITestTweetsFirst", "-UITestManyTweets", "-UITestTweetsDisplay", "all"] + args)
+        openStory(app)
+        let heading = app.buttons["tweets-toggle"]
+        for _ in 0..<6 where heading.frame.minY > app.frame.height * 0.3 { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot(app, "\(mode)-1-all-tweets")
+        app.terminate()
+
+        app = launch(["-UITestTweetsFirst", "-UITestManyTweets"] + args)
+        openStory(app)
+        let keyHeading = app.buttons["tweets-toggle"]
+        for _ in 0..<6 where keyHeading.frame.minY > app.frame.height * 0.3 { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot(app, "\(mode)-2-key-tweets")
+        let showAll = app.buttons["tweets-show-all"]
+        for _ in 0..<12 where showAll.frame.minY > app.frame.height * 0.35 { app.swipeUp(velocity: .slow) }
+        sleep(1)
+        shot(app, "\(mode)-3-key-tweets-end")
+        for _ in 0..<12 where !keyHeading.isHittable { app.swipeDown(velocity: .slow) }
+        keyHeading.tap()
+        sleep(1)
+        shot(app, "\(mode)-4-collapsed")
+        goBack(app)
+        app.buttons["Settings"].firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tweets'")).firstMatch
+        let form = app.collectionViews.firstMatch
+        for _ in 0..<10 where !row.isHittable { form.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !row.isHittable { form.swipeDown(velocity: .slow) }
+        row.tap()
+        sleep(1)
+        shot(app, "\(mode)-5-settings")
     }
 
     /// Screens for review, in light and dark: folded, open, and the Section Order screen.
