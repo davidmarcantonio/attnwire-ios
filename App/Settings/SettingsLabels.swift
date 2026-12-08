@@ -29,12 +29,7 @@ extension PreferencesValues.AppIcon {
         case .night: "AppIcon-Night"
         }
     }
-    /// Preview image in the asset catalog (alternate icons aren't loadable as images, so Settings draws a swatch).
-    var swatch: (background: String, mark: String) {
-        switch self {
-        case .default: ("purple", "green")
-        case .mono: ("paper", "purple")
-        case .night: ("ink", "green")
-        }
-    }
+    /// Preview image in the asset catalog, rendered from the icon by docs/brand/icon/gen-layers.py
+    /// (alternate icons can't be loaded as images at runtime).
+    var previewName: String { "IconPreview-\(alternateName ?? "AppIcon")" }
 }

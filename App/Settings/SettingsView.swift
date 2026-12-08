@@ -208,20 +208,13 @@ struct AppearanceSection: View {
     }
 }
 
-/// Small drawn preview of an app icon (same mark as the real icons).
+/// Small preview of an app icon, rendered from the real icon in its default and dark looks.
 struct IconSwatch: View {
     let icon: PreferencesValues.AppIcon
     var body: some View {
-        // Fixed (non-adaptive) icon colours, so each swatch matches its icon in light and dark mode.
-        let colors: [String: Color] = ["purple": Color(red: 0.29, green: 0.16, blue: 0.55),
-                                       "green": Color(red: 0.24, green: 0.96, blue: 0.63),
-                                       "ink": Color(red: 0.10, green: 0.08, blue: 0.15),
-                                       "paper": Color(red: 0.98, green: 0.98, blue: 0.97)]
-        RoundedRectangle(cornerRadius: 6)
-            .fill(colors[icon.swatch.background]!)
-            .overlay(Image(systemName: "square.grid.3x3.fill").font(.caption.weight(.bold)).foregroundStyle(colors[icon.swatch.mark]!))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
-            .frame(width: 28, height: 28)
+        Image(icon.previewName)
+            .resizable()
+            .frame(width: 30, height: 30)
             .accessibilityHidden(true)
     }
 }
