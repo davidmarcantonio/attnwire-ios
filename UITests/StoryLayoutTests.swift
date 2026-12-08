@@ -133,21 +133,16 @@ final class StoryLayoutTests: XCTestCase {
     @MainActor private func keyTweetsScreenshots(_ args: [String], _ mode: String) throws {
         var app = launch(["-UITestTweetsFirst", "-UITestManyTweets", "-UITestTweetsDisplay", "all"] + args)
         openStory(app)
-        let heading = app.buttons["tweets-toggle"]
-        for _ in 0..<6 where heading.frame.minY > app.frame.height * 0.3 { app.swipeUp(velocity: .slow) }
-        sleep(1)
+        bringNearTop(app.buttons["tweets-toggle"], in: app)
         shot(app, "\(mode)-1-all-tweets")
         app.terminate()
 
         app = launch(["-UITestTweetsFirst", "-UITestManyTweets"] + args)
         openStory(app)
         let keyHeading = app.buttons["tweets-toggle"]
-        for _ in 0..<6 where keyHeading.frame.minY > app.frame.height * 0.3 { app.swipeUp(velocity: .slow) }
-        sleep(1)
+        bringNearTop(keyHeading, in: app)
         shot(app, "\(mode)-2-key-tweets")
-        let showAll = app.buttons["tweets-show-all"]
-        for _ in 0..<12 where showAll.frame.minY > app.frame.height * 0.35 { app.swipeUp(velocity: .slow) }
-        sleep(1)
+        bringNearTop(app.buttons["tweets-show-all"], in: app, band: 0.35...0.5)
         shot(app, "\(mode)-3-key-tweets-end")
         for _ in 0..<12 where !keyHeading.isHittable { app.swipeDown(velocity: .slow) }
         keyHeading.tap()
@@ -224,6 +219,22 @@ final class StoryLayoutTests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
         }
         XCTAssertTrue(app.navigationBars["Feed"].waitForExistence(timeout: 5))
+    }
+
+    /// Scrolls up in short, momentum-free drags until `element`'s top sits in `band` (a fraction of the screen height),
+    /// so screenshots frame it the same way every run. A plain swipe flings past it on a long page.
+    @MainActor private func bringNearTop(_ element: XCUIElement, in app: XCUIApplication,
+                                         band: ClosedRange<CGFloat> = 0.18...0.36) {
+        let height = app.frame.height
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75 - (band.upperBound - band.lowerBound)))
+        for _ in 0..<40 {
+            if element.exists, element.frame.minY <= height * band.upperBound { break }
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(element.exists && band.contains(element.frame.minY / height),
+                      "\(element) should sit at \(band) of the screen, is at \(element.frame.minY / height)")
+        sleep(1)
     }
 
     @MainActor private func shot(_ app: XCUIApplication, _ name: String) {

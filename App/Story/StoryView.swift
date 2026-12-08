@@ -93,7 +93,7 @@ struct StoryView: View {
                         case .timeline:
                             if model.showsTimeline {
                                 TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace,
-                                                onFold: { proxy.scrollTo("timeline", anchor: .top) })
+                                                onFold: { scrollToTimeline(proxy) })
                                     .id("timeline")
                                     .reportsVisibility("timeline", into: $onScreen)
                             }
@@ -215,6 +215,16 @@ struct StoryView: View {
 
     private func tweetsDisplay(_ model: StoryModel) -> PreferencesValues.TweetsDisplay {
         prefs.values.tweetsDisplay(story: model.slug)
+    }
+
+    /// Brings the folded timeline heading back to the top. The fold animates, and when little sits below the
+    /// timeline (Key Tweets, a short story) the scroll offset is clamped mid-collapse, so scroll again once it settles.
+    private func scrollToTimeline(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo("timeline", anchor: .top)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            proxy.scrollTo("timeline", anchor: .top)
+        }
     }
 
     private func savePosition() {
