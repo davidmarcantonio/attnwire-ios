@@ -20,6 +20,17 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertTrue(versionRow(app).waitForExistence(timeout: 5))
         shot(app, "timeline-expanded")
 
+        // Fold from the bottom of the list: the heading comes back on screen, folded.
+        let fold = app.buttons["timeline-fold"]
+        for _ in 0..<30 where !fold.isHittable { app.swipeUp() }
+        XCTAssertTrue(fold.isHittable)
+        shot(app, "timeline-fold-button")
+        fold.tap()
+        XCTAssertEqual(toggle.value as? String, "Collapsed")
+        XCTAssertTrue(toggle.waitForHittable(timeout: 5), "Folding should scroll the heading back into view")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "Expanded")
+
         goBack(app)
         openStory(app)
         XCTAssertTrue(app.buttons["timeline-toggle"].waitForExistence(timeout: 10))
@@ -47,7 +58,9 @@ final class StoryLayoutTests: XCTestCase {
         let orderRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Section Order'")).firstMatch
         // Swipe the form itself: on iPad Settings is a sheet, and a swipe on the app can land outside it.
         let form = app.collectionViews.firstMatch
-        for _ in 0..<6 where !orderRow.isHittable { form.swipeUp() }
+        // Slow swipes: a fast one on the short iPad sheet can carry the row past the top in one go.
+        for _ in 0..<10 where !orderRow.isHittable { form.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !orderRow.isHittable { form.swipeDown(velocity: .slow) }
         XCTAssertTrue(orderRow.isHittable)
         shot(app, "settings-story-page")
         orderRow.tap()
@@ -78,14 +91,32 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertLessThan(tweetsHeading.frame.minY, toggle.frame.minY, "Tweets should come before the timeline")
     }
 
-    /// Screens for the PR: the story page at the top, with the default order.
-    @MainActor func testStoryPageScreenshots() throws {
-        let app = launch(["-UITestLongTimeline"])
+    /// Screens for review, in light and dark: folded, open, and the Section Order screen.
+    @MainActor func testStoryPageScreenshotsLight() throws { try storyPageScreenshots([], "light") }
+    @MainActor func testStoryPageScreenshotsDark() throws { try storyPageScreenshots(["-UITestDarkMode"], "dark") }
+
+    @MainActor private func storyPageScreenshots(_ args: [String], _ mode: String) throws {
+        let app = launch(["-UITestLongTimeline"] + args)
         openStory(app)
-        XCTAssertTrue(app.buttons["timeline-toggle"].waitForExistence(timeout: 10))
-        app.swipeUp()
+        let toggle = app.buttons["timeline-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        for _ in 0..<6 where toggle.frame.minY > app.frame.height * 0.35 { app.swipeUp(velocity: .slow) }
         sleep(1)
-        shot(app, "story-scrolled")
+        shot(app, "\(mode)-folded")
+        toggle.tap()
+        sleep(1)
+        shot(app, "\(mode)-open")
+        goBack(app)
+        app.buttons["Settings"].firstMatch.tap()
+        let orderRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Section Order'")).firstMatch
+        let form = app.collectionViews.firstMatch
+        for _ in 0..<10 where !orderRow.isHittable { form.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !orderRow.isHittable { form.swipeDown(velocity: .slow) }
+        sleep(1)
+        shot(app, "\(mode)-settings")
+        orderRow.tap()
+        XCTAssertTrue(app.navigationBars["Section Order"].waitForExistence(timeout: 5))
+        shot(app, "\(mode)-section-order")
     }
 
     // MARK: - Helpers
@@ -124,5 +155,13 @@ final class StoryLayoutTests: XCTestCase {
 
     @MainActor private func shot(_ app: XCUIApplication, _ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+}
+
+private extension XCUIElement {
+    func waitForHittable(timeout: TimeInterval) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end { if isHittable { return true }; Thread.sleep(forTimeInterval: 0.2) }
+        return isHittable
     }
 }

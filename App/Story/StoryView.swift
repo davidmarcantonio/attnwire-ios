@@ -92,7 +92,8 @@ struct StoryView: View {
                         switch section {
                         case .timeline:
                             if model.showsTimeline {
-                                TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace)
+                                TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace,
+                                                onFold: { proxy.scrollTo("timeline", anchor: .top) })
                                     .id("timeline")
                                     .reportsVisibility("timeline", into: $onScreen)
                             }

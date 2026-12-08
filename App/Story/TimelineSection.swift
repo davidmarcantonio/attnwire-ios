@@ -8,6 +8,9 @@ struct TimelineSection: View {
     let isCurrent: (StorySummary) -> Bool
     let rotorSpace: Namespace.ID
 
+    /// Brings the heading back on screen after folding from the bottom of a long list.
+    var onFold: () -> Void = {}
+
     @Environment(Preferences.self) private var prefs
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,6 +25,8 @@ struct TimelineSection: View {
                     row(item, isLast: index == chain.count - 1)
                         .accessibilityRotorEntry(id: "tl-\(item.slug)", in: rotorSpace)
                 }
+                // A long list puts the heading far above; fold from where the reader ended up.
+                if chain.count > PreferencesValues.TimelineDisplay.automaticLimit { foldButton }
             }
         }
     }
@@ -29,24 +34,49 @@ struct TimelineSection: View {
     private var heading: some View {
         let detail = "\(chain.count) versions"
         return Button(action: toggle) {
-            SectionTitle(title: "Timeline", systemImage: "point.topleft.down.to.point.bottomright.curvepath",
-                         detail: detail, trailingSymbol: expanded ? "chevron.down" : "chevron.right")
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                SectionTitle(title: "Timeline", systemImage: "point.topleft.down.to.point.bottomright.curvepath", detail: detail)
+                // Turns a quarter as the list opens, so the motion shows which way the content went.
+                Text(Image(systemName: "chevron.right"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.tint)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         // SwiftUI has no expanded-state trait, so the state is the value VoiceOver reads after the label.
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Timeline, \(detail)")
         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
         .accessibilityHint(expanded ? "Hides the versions" : "Shows the versions")
-        .accessibilityAddTraits(.isHeader)
+        .accessibilityAddTraits([.isHeader, .isButton])
         .accessibilityIdentifier("timeline-toggle")
     }
 
-    private func toggle() {
-        let next: PreferencesValues.TimelineDisplay = expanded ? .collapsed : .expanded
-        if reduceMotion { prefs.values.timelineDisplay = next }
-        else { withAnimation(.snappy) { prefs.values.timelineDisplay = next } }
+    private var foldButton: some View {
+        Button {
+            set(.collapsed)
+            onFold()
+        } label: {
+            Label("Fold Timeline", systemImage: "chevron.up")
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+        .padding(.leading, 34) // lines up with the version titles, past the dot rail
+        .accessibilityIdentifier("timeline-fold")
+    }
+
+    private func toggle() { set(expanded ? .collapsed : .expanded) }
+
+    private func set(_ display: PreferencesValues.TimelineDisplay) {
+        if reduceMotion { prefs.values.timelineDisplay = display }
+        else { withAnimation(.snappy) { prefs.values.timelineDisplay = display } }
     }
 
     @ViewBuilder private func row(_ item: StorySummary, isLast: Bool) -> some View {
@@ -97,16 +127,12 @@ struct SectionTitle: View {
     let title: String
     let systemImage: String
     var detail: String?
-    /// A symbol after the count, such as a disclosure chevron.
-    var trailingSymbol: String?
 
     var body: some View {
         // Built from Text so every part scales and wraps with Dynamic Type (Label's icon column does not).
         let icon = Text(Image(systemName: systemImage)).foregroundStyle(.tint)
         let count = Text(detail.map { "  \($0)" } ?? "").font(.subheadline).foregroundStyle(.secondary)
-        let trailing = (trailingSymbol.map { Text("  \(Image(systemName: $0))") } ?? Text(""))
-            .font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
-        return Text("\(icon) \(title)\(count)\(trailing)")
+        return Text("\(icon) \(title)\(count)")
             .font(.headline)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(detail.map { "\(title), \($0)" } ?? title)
