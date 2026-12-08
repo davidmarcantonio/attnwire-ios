@@ -174,20 +174,21 @@ struct StoryPageSection: View {
     @Environment(Preferences.self) private var prefs
 
     var body: some View {
-        @Bindable var prefs = prefs
         Section {
             NavigationLink {
                 StorySectionOrderView()
             } label: {
                 LabeledContent("Section Order", value: prefs.values.storySections.map(\.title).joined(separator: ", "))
             }
-            Picker("Timeline", selection: $prefs.values.timelineDisplay) {
+            // A new default replaces the per-story choices, so the setting does what it says on every story.
+            Picker("Timeline", selection: Binding(get: { prefs.values.timelineDisplay },
+                                                  set: { prefs.values.timelineDisplay = $0; prefs.values.timelineFolds = [] })) {
                 ForEach(PreferencesValues.TimelineDisplay.allCases, id: \.self) { Text($0.label).tag($0) }
             }
         } header: {
             Text("Story Page")
         } footer: {
-            Text("Collapse When Long folds timelines with more than \(PreferencesValues.TimelineDisplay.automaticLimit) versions. Tapping a timeline's heading opens or folds it, and that choice then applies to every story.")
+            Text("Sets how timelines start. Collapse When Long folds timelines with more than \(PreferencesValues.TimelineDisplay.automaticLimit) versions. Tapping a timeline's heading opens or folds it for that story only.")
         }
     }
 }

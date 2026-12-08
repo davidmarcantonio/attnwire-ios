@@ -2,7 +2,8 @@ import HuggingNewsKit
 import SwiftUI
 
 /// Earlier versions and follow-ups, oldest first, as a dot timeline. Tap a version to open it.
-/// The heading folds the list away; the choice is saved as `timelineDisplay`, so it sticks across stories and devices.
+/// The heading folds the list away. The choice is saved per story (`timelineFolds`); stories the reader hasn't touched
+/// follow the Timeline setting, so a new hot story still starts folded. Folded, it shows the nearest other version.
 struct TimelineSection: View {
     let chain: [StorySummary]
     let isCurrent: (StorySummary) -> Bool
@@ -14,12 +15,23 @@ struct TimelineSection: View {
     @Environment(Preferences.self) private var prefs
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var expanded: Bool { prefs.values.timelineDisplay.isExpanded(versions: chain.count) }
+    private var storyKey: String { chain.first?.slug ?? "" }
+    private var expanded: Bool { prefs.values.timelineExpanded(story: storyKey, versions: chain.count) }
+    /// What a folded timeline previews: the newest version after this one if there is one (worth knowing), else the
+    /// version just before it.
+    private var preview: (item: StorySummary, isNewer: Bool)? {
+        guard let i = chain.firstIndex(where: isCurrent) else { return chain.last.map { ($0, true) } }
+        if let newest = chain.indices.last, newest > i { return (chain[newest], true) }
+        return i > 0 ? (chain[i - 1], false) : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             heading
                 .padding(.bottom, expanded ? 8 : 0)
+            if !expanded, let preview {
+                previewLink(preview.item, isNewer: preview.isNewer)
+            }
             if expanded {
                 ForEach(Array(chain.enumerated()), id: \.element.slug) { index, item in
                     row(item, isLast: index == chain.count - 1)
@@ -37,8 +49,9 @@ struct TimelineSection: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 SectionTitle(title: "Timeline", systemImage: "point.topleft.down.to.point.bottomright.curvepath", detail: detail)
                 // Turns a quarter as the list opens, so the motion shows which way the content went.
-                Text(Image(systemName: "chevron.right"))
-                    .font(.subheadline.weight(.semibold))
+                // An Image, not Text(Image): the audit reads a symbol in Text as text, and flags it clipped while it turns.
+                Image(systemName: "chevron.right")
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(.tint)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
                     .accessibilityHidden(true)
@@ -59,7 +72,7 @@ struct TimelineSection: View {
 
     private var foldButton: some View {
         Button {
-            set(.collapsed)
+            set(expanded: false)
             onFold()
         } label: {
             Label("Fold Timeline", systemImage: "chevron.up")
@@ -72,11 +85,39 @@ struct TimelineSection: View {
         .accessibilityIdentifier("timeline-fold")
     }
 
-    private func toggle() { set(expanded ? .collapsed : .expanded) }
+    /// One line under the folded heading, lined up with the heading's title. Tapping it opens that version.
+    private func previewLink(_ item: StorySummary, isNewer: Bool) -> some View {
+        let lead = isNewer ? "Latest version" : "Previous version"
+        return NavigationLink(value: item) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Text(lead).fontWeight(.semibold).foregroundStyle(isNewer ? Color.accentColor : .secondary)
+                    if let date = item.publishedAt { Text(date, format: .relative(presentation: .named)) }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 34) // under the title, past the heading's symbol
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens this version")
+        .accessibilityIdentifier("timeline-preview")
+        .transition(.opacity)
+    }
 
-    private func set(_ display: PreferencesValues.TimelineDisplay) {
-        if reduceMotion { prefs.values.timelineDisplay = display }
-        else { withAnimation(.snappy) { prefs.values.timelineDisplay = display } }
+    private func toggle() { set(expanded: !expanded) }
+
+    private func set(expanded: Bool) {
+        let change = { prefs.values.setTimeline(story: storyKey, expanded: expanded) }
+        if reduceMotion { change() } else { withAnimation(.snappy, change) }
     }
 
     @ViewBuilder private func row(_ item: StorySummary, isLast: Bool) -> some View {

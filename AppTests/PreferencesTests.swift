@@ -128,6 +128,37 @@ struct PreferencesTests {
         #expect(S.merging([.tweets, .timeline], into: ["timeline", "timeline", "y"]) == ["tweets", "y", "timeline"])
     }
 
+    @Test func timelineFoldIsPerStoryAndFallsBackToTheSetting() {
+        var v = PreferencesValues()
+        #expect(!v.timelineExpanded(story: "hot", versions: 39))        // automatic: long starts folded
+        v.setTimeline(story: "hot", expanded: true)
+        #expect(v.timelineExpanded(story: "hot", versions: 39))
+        #expect(!v.timelineExpanded(story: "other-hot", versions: 39))  // another story keeps the default
+        v.setTimeline(story: "small", expanded: false)
+        #expect(!v.timelineExpanded(story: "small", versions: 2))
+        #expect(v.timelineExpanded(story: "other-small", versions: 2))
+        v.setTimeline(story: "hot", expanded: false)
+        #expect(v.timelineFolds.filter { $0.story == "hot" }.count == 1)
+        #expect(v.timelineFolds.last?.story == "hot")                    // most recent last
+    }
+
+    @Test func timelineFoldsAreCapped() {
+        var v = PreferencesValues()
+        let limit = PreferencesValues.timelineFoldLimit
+        for i in 0..<(limit + 5) { v.setTimeline(story: "s\(i)", expanded: true) }
+        #expect(v.timelineFolds.count == limit)
+        #expect(v.timelineFolds.first?.story == "s5")
+        #expect(!v.timelineExpanded(story: "s0", versions: 39))         // dropped, back to the default
+    }
+
+    @Test func timelineFoldsRoundTrip() throws {
+        let ctx = try context()
+        let prefs = Preferences(context: ctx, debounce: .zero)
+        prefs.values.setTimeline(story: "hot", expanded: true)
+        prefs.saveNow()
+        #expect(Preferences(context: ctx, debounce: .zero).values.timelineExpanded(story: "hot", versions: 39))
+    }
+
     @Test func markReadIsIdempotent() throws {
         let ctx = try context()
         ReadStore.markRead("a", in: ctx)

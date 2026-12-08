@@ -197,7 +197,7 @@ struct StoryView: View {
     /// Timeline versions for the rotor: none while the timeline is folded away.
     private var timelineRotorItems: [StorySummary] {
         guard let model, model.showsTimeline,
-              prefs.values.timelineDisplay.isExpanded(versions: model.chain.count) else { return [] }
+              prefs.values.timelineExpanded(story: model.chain.first?.slug ?? "", versions: model.chain.count) else { return [] }
         return model.chain
     }
 

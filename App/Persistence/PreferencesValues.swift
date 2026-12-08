@@ -42,7 +42,7 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
             return out + pending.map(\.rawValue)
         }
     }
-    /// Whether a story's timeline starts open. Tapping the timeline's chevron sets expanded or collapsed.
+    /// How timelines start. Tapping a timeline's heading overrides it for that story only (see `timelineFolds`).
     enum TimelineDisplay: String, Codable, CaseIterable, Sendable {
         case automatic, expanded, collapsed
         /// Automatic opens timelines with up to this many versions and collapses longer ones.
@@ -77,10 +77,32 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
     /// Saved as raw names, empty until the reader reorders, so new sections and unknown names both survive.
     var storySectionOrder: [String] = []
     var timelineDisplay: TimelineDisplay = .automatic
+    /// Per-story open/folded choices, oldest first, capped at `timelineFoldLimit`.
+    var timelineFolds: [TimelineFold] = []
     /// Legacy synced copy; no longer read. The device-local choice is AppEnvironment.iCloudSync.
     var iCloudSync = true
 
     init() {}
+
+    /// A reader's open or folded choice for one story's timeline. `story` is the oldest version's slug, which every
+    /// version in the chain shares, so the choice holds when stepping between versions.
+    struct TimelineFold: Codable, Equatable, Sendable {
+        var story: String
+        var expanded: Bool
+    }
+    static let timelineFoldLimit = 100
+
+    /// The reader's choice for this story if they made one, otherwise the Timeline setting's default.
+    func timelineExpanded(story: String, versions: Int) -> Bool {
+        timelineFolds.last { $0.story == story }?.expanded ?? timelineDisplay.isExpanded(versions: versions)
+    }
+
+    /// Remembers the choice for one story; the oldest choices drop off past the limit.
+    mutating func setTimeline(story: String, expanded: Bool) {
+        timelineFolds.removeAll { $0.story == story }
+        timelineFolds.append(TimelineFold(story: story, expanded: expanded))
+        if timelineFolds.count > Self.timelineFoldLimit { timelineFolds.removeFirst(timelineFolds.count - Self.timelineFoldLimit) }
+    }
 
     /// Story sections in display order. Setting the default order (with no unknown names saved) clears the saved
     /// order, so the reader keeps following the app's default as it changes.
@@ -108,5 +130,6 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
         trailingSwipe = v(.trailingSwipe, d.trailingSwipe); haptics = v(.haptics, d.haptics); iCloudSync = v(.iCloudSync, d.iCloudSync)
         storySectionOrder = v(.storySectionOrder, d.storySectionOrder)
         timelineDisplay = v(.timelineDisplay, d.timelineDisplay)
+        timelineFolds = v(.timelineFolds, d.timelineFolds)
     }
 }
