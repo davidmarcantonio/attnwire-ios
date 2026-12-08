@@ -18,7 +18,25 @@ nonisolated struct FixtureTransport: HTTPTransport {
             .queryItems?.first(where: { $0.name == "tags" })?.value {
             data = Self.filterFeed(data, tags: Set(tags.split(separator: ",").map(String.init)))
         }
+        // UI tests: `-UITestLongTimeline` gives the story a hot story's 39 versions.
+        if name == "chain", ProcessInfo.processInfo.arguments.contains("-UITestLongTimeline") {
+            data = Self.stretchChain(data, to: 39)
+        }
         return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+
+    /// Repeats the earlier versions (with unique slugs) ahead of the current one until the chain has `count` stories.
+    static func stretchChain(_ data: Data, to count: Int) -> Data {
+        guard var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let stories = root["stories"] as? [[String: Any]], stories.count > 1, stories.count < count else { return data }
+        let earlier = Array(stories.dropLast())
+        let extra = (0..<(count - stories.count)).map { i -> [String: Any] in
+            var s = earlier[i % earlier.count]
+            s["slug"] = "\(s["slug"] as? String ?? "v")-\(i)"
+            return s
+        }
+        root["stories"] = extra + stories
+        return (try? JSONSerialization.data(withJSONObject: root)) ?? data
     }
 
     /// Keeps only stories carrying one of `tags` (like the API's `tags=` filter, without parent matching).

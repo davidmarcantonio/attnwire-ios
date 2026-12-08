@@ -12,6 +12,49 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
     enum Accent: String, Codable, CaseIterable, Sendable { case wireGreen, attnPurple, signalYellow, ocean, mint, coral, graphite }
     enum AppIcon: String, Codable, CaseIterable, Sendable { case `default`, mono, night }
     enum SwipeAction: String, Codable, CaseIterable, Sendable { case save, markRead, share, none }
+    /// Sections below a story's headline and summary, in the order the reader picked.
+    ///
+    /// Adding one (say `comments`, if the API grows them): add the case in its default position, then fix the
+    /// switches the compiler flags (story page, jump targets, labels). Readers who never reordered get the new
+    /// default order; readers who did get the new section appended after theirs. Older app versions keep a
+    /// section they don't know in its place when they save, so a synced order survives a mixed-version setup.
+    /// A section with nothing to show for a story (no versions, no comments) should hide itself on the page.
+    enum StorySection: String, Codable, CaseIterable, Sendable {
+        case timeline, tweets
+
+        /// Known sections from `raw`, each once, in the saved order; any missing section is appended in default order.
+        /// Unknown values (from a newer app version) are skipped, so the rest of the order survives.
+        static func normalized(_ raw: [String]) -> [StorySection] {
+            var seen = Set<StorySection>()
+            let known = raw.compactMap(StorySection.init(rawValue:)).filter { seen.insert($0).inserted }
+            return known + allCases.filter { !seen.contains($0) }
+        }
+
+        /// Writes `order` back into a saved order, keeping each entry this build doesn't know in its slot.
+        static func merging(_ order: [StorySection], into raw: [String]) -> [String] {
+            var pending = order[...]
+            var seen = Set<String>()
+            var out: [String] = []
+            for entry in raw where seen.insert(entry).inserted {
+                if StorySection(rawValue: entry) == nil { out.append(entry) }
+                else if let next = pending.popFirst() { out.append(next.rawValue) }
+            }
+            return out + pending.map(\.rawValue)
+        }
+    }
+    /// Whether a story's timeline starts open. Tapping the timeline's chevron sets expanded or collapsed.
+    enum TimelineDisplay: String, Codable, CaseIterable, Sendable {
+        case automatic, expanded, collapsed
+        /// Automatic opens timelines with up to this many versions and collapses longer ones.
+        static let automaticLimit = 5
+        func isExpanded(versions: Int) -> Bool {
+            switch self {
+            case .automatic: versions <= Self.automaticLimit
+            case .expanded: true
+            case .collapsed: false
+            }
+        }
+    }
 
     var defaultTab: AppSection = .feed
     var favoriteTags: [String] = []
@@ -31,10 +74,24 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
     var leadingSwipe: SwipeAction = .save
     var trailingSwipe: SwipeAction = .markRead
     var haptics = true
+    /// Saved as raw names, empty until the reader reorders, so new sections and unknown names both survive.
+    var storySectionOrder: [String] = []
+    var timelineDisplay: TimelineDisplay = .automatic
     /// Legacy synced copy; no longer read. The device-local choice is AppEnvironment.iCloudSync.
     var iCloudSync = true
 
     init() {}
+
+    /// Story sections in display order. Setting the default order (with no unknown names saved) clears the saved
+    /// order, so the reader keeps following the app's default as it changes.
+    var storySections: [StorySection] {
+        get { StorySection.normalized(storySectionOrder) }
+        set {
+            let hasUnknown = storySectionOrder.contains { StorySection(rawValue: $0) == nil }
+            storySectionOrder = newValue == StorySection.allCases && !hasUnknown
+                ? [] : StorySection.merging(newValue, into: storySectionOrder)
+        }
+    }
 
     /// Tolerant decode: unknown or missing keys fall back to defaults, so adding a setting never resets the rest.
     init(from decoder: any Decoder) throws {
@@ -49,5 +106,7 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
         openXInApp = v(.openXInApp, d.openXInApp); theme = v(.theme, d.theme); accent = v(.accent, d.accent)
         appIcon = v(.appIcon, d.appIcon); leadingSwipe = v(.leadingSwipe, d.leadingSwipe)
         trailingSwipe = v(.trailingSwipe, d.trailingSwipe); haptics = v(.haptics, d.haptics); iCloudSync = v(.iCloudSync, d.iCloudSync)
+        storySectionOrder = v(.storySectionOrder, d.storySectionOrder)
+        timelineDisplay = v(.timelineDisplay, d.timelineDisplay)
     }
 }

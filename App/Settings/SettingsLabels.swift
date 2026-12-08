@@ -38,3 +38,27 @@ extension PreferencesValues.AppIcon {
         }
     }
 }
+extension PreferencesValues.StorySection {
+    var title: String {
+        switch self {
+        case .timeline: "Timeline"
+        case .tweets: "Tweets"
+        }
+    }
+    /// Same symbols as the section headings on the story page.
+    var systemImage: String {
+        switch self {
+        case .timeline: "point.topleft.down.to.point.bottomright.curvepath"
+        case .tweets: "bubble.left.and.text.bubble.right"
+        }
+    }
+}
+extension PreferencesValues.TimelineDisplay {
+    var label: String {
+        switch self {
+        case .automatic: "Collapse When Long"
+        case .expanded: "Expanded"
+        case .collapsed: "Collapsed"
+        }
+    }
+}
