@@ -216,7 +216,7 @@ struct StorySectionOrderView: View {
                 Text("The headline and summary stay at the top. Sections below them appear in this order.")
             }
             Section {
-                Button("Reset to Default") { update { prefs.values.storySections = PreferencesValues.StorySection.allCases } }
+                Button("Reset to Default") { update { prefs.values.storySectionOrder = [] } }
                     .disabled(sections == PreferencesValues.StorySection.allCases)
             }
         }

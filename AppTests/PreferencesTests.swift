@@ -94,9 +94,38 @@ struct PreferencesTests {
         let old = try JSONDecoder().decode(PreferencesValues.self, from: Data(#"{"theme":"dark"}"#.utf8))
         #expect(old.theme == .dark && old.storySections == [.timeline, .tweets] && old.timelineDisplay == .automatic)
         let newer = try JSONDecoder().decode(PreferencesValues.self,
-                                             from: Data(#"{"storySections":["related","tweets","timeline"],"timelineDisplay":"peek"}"#.utf8))
+                                             from: Data(#"{"storySectionOrder":["comments","tweets","timeline"],"timelineDisplay":"peek"}"#.utf8))
         #expect(newer.storySections == [.tweets, .timeline])
         #expect(newer.timelineDisplay == .automatic)
+    }
+
+    /// A newer app adds "comments". This build must not drop it when the reader reorders here.
+    @Test func unknownSectionKeepsItsPlaceWhenReordering() {
+        var v = PreferencesValues()
+        v.storySectionOrder = ["tweets", "comments", "timeline"]
+        #expect(v.storySections == [.tweets, .timeline])
+        v.storySections = [.timeline, .tweets]
+        #expect(v.storySectionOrder == ["timeline", "comments", "tweets"])
+        // Back to this build's default order still keeps the unknown entry, since a newer device placed it.
+        v.storySections = [.tweets, .timeline]
+        #expect(v.storySectionOrder == ["tweets", "comments", "timeline"])
+    }
+
+    /// Readers who never reordered follow the default; a default order saved from Settings clears back to it.
+    @Test func defaultOrderIsNotPinned() {
+        var v = PreferencesValues()
+        #expect(v.storySectionOrder.isEmpty)
+        v.storySections = [.tweets, .timeline]
+        #expect(v.storySectionOrder == ["tweets", "timeline"])
+        v.storySections = [.timeline, .tweets]
+        #expect(v.storySectionOrder.isEmpty)
+    }
+
+    @Test func mergingAppendsSectionsMissingFromTheSavedOrder() {
+        typealias S = PreferencesValues.StorySection
+        #expect(S.merging([.tweets, .timeline], into: []) == ["tweets", "timeline"])
+        #expect(S.merging([.tweets, .timeline], into: ["x", "timeline"]) == ["x", "tweets", "timeline"])
+        #expect(S.merging([.tweets, .timeline], into: ["timeline", "timeline", "y"]) == ["tweets", "y", "timeline"])
     }
 
     @Test func markReadIsIdempotent() throws {
