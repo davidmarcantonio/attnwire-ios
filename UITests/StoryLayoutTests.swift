@@ -13,10 +13,14 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(toggle.label, "Timeline, 39 versions")
         XCTAssertEqual(toggle.value as? String, "Collapsed")
         XCTAssertFalse(versionRow(app).exists, "A long timeline should start collapsed")
+        let preview = app.buttons["timeline-preview"]
+        XCTAssertTrue(preview.exists, "A folded timeline previews the previous version")
+        XCTAssertTrue(preview.label.contains("Previous version"), preview.label)
         shot(app, "timeline-collapsed")
 
         toggle.tap()
         XCTAssertEqual(toggle.value as? String, "Expanded")
+        XCTAssertFalse(app.buttons["timeline-preview"].exists)
         XCTAssertTrue(versionRow(app).waitForExistence(timeout: 5))
         shot(app, "timeline-expanded")
 
@@ -139,7 +143,7 @@ final class StoryLayoutTests: XCTestCase {
 
     /// An earlier version's row in the timeline.
     @MainActor private func versionRow(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lenders'")).firstMatch
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lenders' AND identifier != 'timeline-preview'")).firstMatch
     }
 
     @MainActor private func goBack(_ app: XCUIApplication) {
