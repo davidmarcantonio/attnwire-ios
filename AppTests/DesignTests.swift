@@ -1,6 +1,7 @@
 import Foundation
 import HuggingNewsKit
 import Testing
+import UIKit
 @testable import Attnwire
 
 struct DesignTests {
@@ -17,6 +18,27 @@ struct DesignTests {
     @Test func meterLevelNeverDecreases() {
         let levels = (0...2000).map { AttentionMeter.level(tweets: $0) }
         #expect(zip(levels, levels.dropFirst()).allSatisfy { $0 <= $1 })
+    }
+
+    /// Lit meter cells take the accent colour, so every accent must stand out from unlit cells (WCAG 3:1 for graphics).
+    @Test(arguments: PreferencesValues.Accent.allCases)
+    func litMeterCellsContrastWithUnlitCells(accent: PreferencesValues.Accent) {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            let ratio = Self.contrast(accent.uiColor.resolvedColor(with: traits), UIColor.meterOff.resolvedColor(with: traits))
+            #expect(ratio >= 3, "\(accent) in \(style == .dark ? "dark" : "light"): \(ratio):1")
+        }
+    }
+
+    private static func contrast(_ a: UIColor, _ b: UIColor) -> Double {
+        func luminance(_ c: UIColor) -> Double {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, alpha: CGFloat = 0
+            c.getRed(&r, green: &g, blue: &b, alpha: &alpha)
+            func lin(_ v: CGFloat) -> Double { let v = Double(v); return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+        }
+        let (l1, l2) = (luminance(a), luminance(b))
+        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
     }
 
     @Test func trendingCellsAreRelativeToTheTopEntity() {

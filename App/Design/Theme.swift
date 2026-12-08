@@ -74,10 +74,9 @@ extension Color {
     /// About 8:1 on white and 9:1 on black, so small thin digits (the iPad audit sampled "5" and "7") still pass.
     static let mutedText = adaptive(light: (0.31, 0.31, 0.34), dark: (0.74, 0.74, 0.77))
 
-    /// Lit attention-meter cell: the brand green (asset catalog, light and dark values).
-    static let meterOn = Color(.brandGreen)
-    /// Unlit attention-meter cell: a faint brand purple that reads on white, sepia and black.
-    static let meterOff = adaptive(light: (0.89, 0.87, 0.95), dark: (0.20, 0.16, 0.27))
+    /// Unlit attention-meter cell: a neutral grey, so lit cells (drawn in the accent) stay at least 3:1 against it
+    /// for every accent in light and dark. `DesignTests` checks this.
+    static let meterOff = Color(uiColor: .meterOff)
     /// Topic names in meta lines. BrandPurple is about 6:1 on white and 8:1 on black.
     static let topic = Color(.brandPurple)
 
@@ -88,6 +87,9 @@ extension Color {
 }
 
 extension UIColor {
+    /// See `Color.meterOff`.
+    static let meterOff = adaptive(light: (0.88, 0.88, 0.90), dark: (0.22, 0.22, 0.24))
+
     /// A color that switches between light- and dark-mode sRGB values.
     static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> UIColor {
         UIColor { traits in
