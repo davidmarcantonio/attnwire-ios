@@ -13,6 +13,7 @@ struct SettingsView: View {
                 AccountSection()
                 FeedSection()
                 ReadingSection()
+                StoryPageSection()
                 AppearanceSection()
                 GesturesSection()
                 SyncSection()
@@ -164,6 +165,73 @@ struct ReadingSection: View {
         } footer: {
             Text("In-app uses your Safari content blockers but not Safari extensions or Safari's sign-ins. Choose Safari for those.")
         }
+    }
+}
+
+// MARK: - Story page
+
+struct StoryPageSection: View {
+    @Environment(Preferences.self) private var prefs
+
+    var body: some View {
+        @Bindable var prefs = prefs
+        Section {
+            NavigationLink {
+                StorySectionOrderView()
+            } label: {
+                LabeledContent("Section Order", value: prefs.values.storySections.map(\.title).joined(separator: ", "))
+            }
+            Picker("Timeline", selection: $prefs.values.timelineDisplay) {
+                ForEach(PreferencesValues.TimelineDisplay.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+        } header: {
+            Text("Story Page")
+        } footer: {
+            Text("Collapse When Long folds timelines with more than \(PreferencesValues.TimelineDisplay.automaticLimit) versions. Tapping a timeline's heading opens or folds it, and that choice then applies to every story.")
+        }
+    }
+}
+
+/// Drag to reorder the sections under a story's summary. VoiceOver users get Move Up and Move Down actions.
+struct StorySectionOrderView: View {
+    @Environment(Preferences.self) private var prefs
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var sections: [PreferencesValues.StorySection] { prefs.values.storySections }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(sections, id: \.self) { section in
+                    Label(section.title, systemImage: section.systemImage)
+                        .frame(minHeight: 44)
+                        .accessibilityValue("Position \((sections.firstIndex(of: section) ?? 0) + 1) of \(sections.count)")
+                        .accessibilityActions {
+                            if section != sections.first { Button("Move Up") { move(section, by: -1) } }
+                            if section != sections.last { Button("Move Down") { move(section, by: 1) } }
+                        }
+                }
+                .onMove { from, to in prefs.values.storySections.move(fromOffsets: from, toOffset: to) }
+            } footer: {
+                Text("The headline and summary stay at the top. Sections below them appear in this order.")
+            }
+            Section {
+                Button("Reset to Default") { update { prefs.values.storySections = PreferencesValues.StorySection.allCases } }
+                    .disabled(sections == PreferencesValues.StorySection.allCases)
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle("Section Order")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func move(_ section: PreferencesValues.StorySection, by delta: Int) {
+        guard let i = sections.firstIndex(of: section), sections.indices.contains(i + delta) else { return }
+        update { prefs.values.storySections.swapAt(i, i + delta) }
+    }
+
+    private func update(_ change: () -> Void) {
+        if reduceMotion { change() } else { withAnimation { change() } }
     }
 }
 

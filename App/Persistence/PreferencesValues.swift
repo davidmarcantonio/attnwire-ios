@@ -12,6 +12,31 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
     enum Accent: String, Codable, CaseIterable, Sendable { case wireGreen, attnPurple, signalYellow, ocean, mint, coral, graphite }
     enum AppIcon: String, Codable, CaseIterable, Sendable { case `default`, mono, night }
     enum SwipeAction: String, Codable, CaseIterable, Sendable { case save, markRead, share, none }
+    /// Sections below a story's headline and summary, in the order the reader picked.
+    enum StorySection: String, Codable, CaseIterable, Sendable {
+        case timeline, tweets
+
+        /// Known sections from `raw`, each once, in the saved order; any missing section is appended in default order.
+        /// Unknown values (from a newer app version) are skipped, so the rest of the order survives.
+        static func normalized(_ raw: [String]) -> [StorySection] {
+            var seen = Set<StorySection>()
+            let known = raw.compactMap(StorySection.init(rawValue:)).filter { seen.insert($0).inserted }
+            return known + allCases.filter { !seen.contains($0) }
+        }
+    }
+    /// Whether a story's timeline starts open. Tapping the timeline's chevron sets expanded or collapsed.
+    enum TimelineDisplay: String, Codable, CaseIterable, Sendable {
+        case automatic, expanded, collapsed
+        /// Automatic opens timelines with up to this many versions and collapses longer ones.
+        static let automaticLimit = 5
+        func isExpanded(versions: Int) -> Bool {
+            switch self {
+            case .automatic: versions <= Self.automaticLimit
+            case .expanded: true
+            case .collapsed: false
+            }
+        }
+    }
 
     var defaultTab: AppSection = .feed
     var favoriteTags: [String] = []
@@ -31,6 +56,8 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
     var leadingSwipe: SwipeAction = .save
     var trailingSwipe: SwipeAction = .markRead
     var haptics = true
+    var storySections: [StorySection] = StorySection.allCases
+    var timelineDisplay: TimelineDisplay = .automatic
     /// Legacy synced copy; no longer read. The device-local choice is AppEnvironment.iCloudSync.
     var iCloudSync = true
 
@@ -49,5 +76,7 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
         openXInApp = v(.openXInApp, d.openXInApp); theme = v(.theme, d.theme); accent = v(.accent, d.accent)
         appIcon = v(.appIcon, d.appIcon); leadingSwipe = v(.leadingSwipe, d.leadingSwipe)
         trailingSwipe = v(.trailingSwipe, d.trailingSwipe); haptics = v(.haptics, d.haptics); iCloudSync = v(.iCloudSync, d.iCloudSync)
+        storySections = StorySection.normalized(v(.storySections, d.storySections.map(\.rawValue)))
+        timelineDisplay = v(.timelineDisplay, d.timelineDisplay)
     }
 }

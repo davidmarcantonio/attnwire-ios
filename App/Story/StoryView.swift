@@ -80,8 +80,7 @@ struct StoryView: View {
     /// Everything that can anchor the reading position, top to bottom.
     private var readingOrder: [String] {
         let paragraphs = SummaryText.paragraphs(model?.story?.body ?? "").indices.map(SummaryText.anchorID)
-        let rest = model.map { (($0.showsTimeline ? ["timeline"] : []) + $0.tweets.map(\.id)) } ?? []
-        return ["summary"] + paragraphs + rest
+        return ["summary"] + paragraphs + (model.map(jumpTargets) ?? [])
     }
 
     private func scroll(_ proxy: ScrollViewProxy) -> some View {
@@ -89,12 +88,18 @@ struct StoryView: View {
             LazyVStack(alignment: .leading, spacing: 24) {
                 header.id("summary")
                 if let model {
-                    if model.showsTimeline {
-                        TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace)
-                            .id("timeline")
-                            .reportsVisibility("timeline", into: $onScreen)
+                    ForEach(prefs.values.storySections, id: \.self) { section in
+                        switch section {
+                        case .timeline:
+                            if model.showsTimeline {
+                                TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace)
+                                    .id("timeline")
+                                    .reportsVisibility("timeline", into: $onScreen)
+                            }
+                        case .tweets:
+                            TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
+                        }
                     }
-                    TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -116,7 +121,7 @@ struct StoryView: View {
             }
         }
         .accessibilityRotor("Timeline") {
-            ForEach(model?.showsTimeline == true ? model!.chain : []) { item in
+            ForEach(timelineRotorItems) { item in
                 AccessibilityRotorEntry(Text(item.title), id: "tl-\(item.slug)", in: rotorSpace)
             }
         }
@@ -188,10 +193,23 @@ struct StoryView: View {
         SavedStoryStore.save(slug: slug, title: current.title, snapshot: data, in: context)
     }
 
+    /// Timeline versions for the rotor: none while the timeline is folded away.
+    private var timelineRotorItems: [StorySummary] {
+        guard let model, model.showsTimeline,
+              prefs.values.timelineDisplay.isExpanded(versions: model.chain.count) else { return [] }
+        return model.chain
+    }
+
     // MARK: - Jump + reading position
 
+    /// Timeline and tweet anchors, in the section order picked in Settings.
     private func jumpTargets(_ model: StoryModel) -> [String] {
-        (model.showsTimeline ? ["timeline"] : []) + model.tweets.map(\.id)
+        prefs.values.storySections.flatMap { section -> [String] in
+            switch section {
+            case .timeline: model.showsTimeline ? ["timeline"] : []
+            case .tweets: model.tweets.map(\.id)
+            }
+        }
     }
 
     private func savePosition() {

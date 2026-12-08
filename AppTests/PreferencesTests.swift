@@ -55,6 +55,50 @@ struct PreferencesTests {
         #expect(Preferences(context: ctx, debounce: .zero).values.density == .comfortable)
     }
 
+    @Test func storyPageDefaults() {
+        let v = PreferencesValues()
+        #expect(v.storySections == [.timeline, .tweets])
+        #expect(v.timelineDisplay == .automatic)
+    }
+
+    @Test func automaticTimelineCollapsesLongChains() {
+        let auto = PreferencesValues.TimelineDisplay.automatic
+        #expect(auto.isExpanded(versions: 3))
+        #expect(auto.isExpanded(versions: PreferencesValues.TimelineDisplay.automaticLimit))
+        #expect(!auto.isExpanded(versions: PreferencesValues.TimelineDisplay.automaticLimit + 1))
+        #expect(!auto.isExpanded(versions: 39))
+        #expect(PreferencesValues.TimelineDisplay.expanded.isExpanded(versions: 39))
+        #expect(!PreferencesValues.TimelineDisplay.collapsed.isExpanded(versions: 2))
+    }
+
+    @Test func storySectionOrderNormalizes() {
+        typealias S = PreferencesValues.StorySection
+        #expect(S.normalized(["tweets", "timeline"]) == [.tweets, .timeline])
+        #expect(S.normalized(["tweets"]) == [.tweets, .timeline])                       // missing appended
+        #expect(S.normalized(["tweets", "tweets", "timeline"]) == [.tweets, .timeline]) // duplicates dropped
+        #expect(S.normalized(["comments", "tweets"]) == [.tweets, .timeline])           // unknown skipped
+        #expect(S.normalized([]) == S.allCases)
+    }
+
+    @Test func storyPageSettingsRoundTripAndOldBlobsKeepDefaults() throws {
+        let ctx = try context()
+        let prefs = Preferences(context: ctx, debounce: .zero)
+        prefs.values.storySections = [.tweets, .timeline]
+        prefs.values.timelineDisplay = .collapsed
+        prefs.saveNow()
+        let reloaded = Preferences(context: ctx, debounce: .zero)
+        #expect(reloaded.values.storySections == [.tweets, .timeline])
+        #expect(reloaded.values.timelineDisplay == .collapsed)
+
+        // A 1.1 blob has neither key; a newer one may name a section this build doesn't know.
+        let old = try JSONDecoder().decode(PreferencesValues.self, from: Data(#"{"theme":"dark"}"#.utf8))
+        #expect(old.theme == .dark && old.storySections == [.timeline, .tweets] && old.timelineDisplay == .automatic)
+        let newer = try JSONDecoder().decode(PreferencesValues.self,
+                                             from: Data(#"{"storySections":["related","tweets","timeline"],"timelineDisplay":"peek"}"#.utf8))
+        #expect(newer.storySections == [.tweets, .timeline])
+        #expect(newer.timelineDisplay == .automatic)
+    }
+
     @Test func markReadIsIdempotent() throws {
         let ctx = try context()
         ReadStore.markRead("a", in: ctx)

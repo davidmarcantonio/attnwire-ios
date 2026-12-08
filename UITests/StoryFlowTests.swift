@@ -16,7 +16,7 @@ final class StoryFlowTests: XCTestCase {
 
         let next = app.buttons["Next tweet"]
         XCTAssertTrue(next.waitForExistence(timeout: 10), "Story should show the jump button once tweets load")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Timeline'")).firstMatch.exists)
+        XCTAssertTrue(app.buttons["timeline-toggle"].exists)
         snapshot(app, "story-top")
 
         next.tap(); next.tap()
