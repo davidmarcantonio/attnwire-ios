@@ -2,6 +2,7 @@ import Foundation
 import HuggingNewsKit
 import SwiftData
 import Testing
+import UIKit
 @testable import Attnwire
 
 @MainActor
@@ -44,6 +45,12 @@ struct SettingsTests {
         let alternates = (icons?["CFBundleAlternateIcons"] as? [String: Any]).map { Set($0.keys) } ?? []
         let wanted = Set(PreferencesValues.AppIcon.allCases.compactMap(\.alternateName))
         #expect(wanted.isSubset(of: alternates), "Missing alternate icons: \(wanted.subtracting(alternates))")
+    }
+
+    @Test func everyIconHasAPickerPreview() {
+        for icon in PreferencesValues.AppIcon.allCases {
+            #expect(UIImage(named: icon.previewName) != nil, "No preview image for \(icon)")
+        }
     }
 
     @Test func iCloudToggleWritesLaunchDefault() async throws {

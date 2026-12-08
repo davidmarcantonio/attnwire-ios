@@ -44,8 +44,10 @@
       "layers": [
         {
           "name": "cells",
-          "image-name": "cells.svg",
           "image-name-specializations": [
+            {
+              "value": "cells.svg"
+            },
             {
               "appearance": "dark",
               "value": "cells-dark.svg"
@@ -69,8 +71,10 @@
       "layers": [
         {
           "name": "wires",
-          "image-name": "wires.svg",
           "image-name-specializations": [
+            {
+              "value": "wires.svg"
+            },
             {
               "appearance": "dark",
               "value": "wires-dark.svg"
@@ -79,8 +83,10 @@
         },
         {
           "name": "glow",
-          "image-name": "glow.png",
           "image-name-specializations": [
+            {
+              "value": "glow.png"
+            },
             {
               "appearance": "dark",
               "value": "glow-dark.png"
@@ -100,8 +106,10 @@
       "layers": [
         {
           "name": "grid",
-          "image-name": "grid.svg",
           "image-name-specializations": [
+            {
+              "value": "grid.svg"
+            },
             {
               "appearance": "dark",
               "value": "grid-dark.svg"
@@ -111,8 +119,10 @@
         },
         {
           "name": "plate",
-          "image-name": "plate.svg",
           "image-name-specializations": [
+            {
+              "value": "plate.svg"
+            },
             {
               "appearance": "dark",
               "value": "plate-dark.svg"
