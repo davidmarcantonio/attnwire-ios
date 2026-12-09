@@ -57,3 +57,13 @@ extension PreferencesValues.TimelineDisplay {
         }
     }
 }
+
+extension PreferencesValues.TweetsDisplay {
+    var label: String {
+        switch self {
+        case .keyTweets: "Key Tweets"
+        case .all: "All Tweets"
+        case .collapsed: "Collapsed"
+        }
+    }
+}

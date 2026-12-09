@@ -93,7 +93,7 @@ struct StoryView: View {
                         case .timeline:
                             if model.showsTimeline {
                                 TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace,
-                                                onFold: { proxy.scrollTo("timeline", anchor: .top) })
+                                                onFold: { scrollToTimeline(proxy) })
                                     .id("timeline")
                                     .reportsVisibility("timeline", into: $onScreen)
                             }
@@ -117,7 +117,7 @@ struct StoryView: View {
         .refreshable { await model?.load() }
         .keepsReadingAnchor(proxy) { readingOrder.first { onScreen.contains($0) } }
         .accessibilityRotor("Tweets") {
-            ForEach(model?.tweets ?? []) { tweet in
+            ForEach(model.map { $0.shownTweets(tweetsDisplay($0)) } ?? []) { tweet in
                 AccessibilityRotorEntry(Text(tweet.authorDisplayName ?? "@\(tweet.authorHandle)"), id: tweet.id, in: rotorSpace)
             }
         }
@@ -208,8 +208,22 @@ struct StoryView: View {
         prefs.values.storySections.flatMap { section -> [String] in
             switch section {
             case .timeline: model.showsTimeline ? ["timeline"] : []
-            case .tweets: model.tweets.map(\.id)
+            case .tweets: model.shownTweets(tweetsDisplay(model)).map(\.id)
             }
+        }
+    }
+
+    private func tweetsDisplay(_ model: StoryModel) -> PreferencesValues.TweetsDisplay {
+        prefs.values.tweetsDisplay(story: model.slug)
+    }
+
+    /// Brings the folded timeline heading back to the top. The fold animates, and when little sits below the
+    /// timeline (Key Tweets, a short story) the scroll offset is clamped mid-collapse, so scroll again once it settles.
+    private func scrollToTimeline(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo("timeline", anchor: .top)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            proxy.scrollTo("timeline", anchor: .top)
         }
     }
 

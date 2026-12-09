@@ -56,6 +56,17 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
         }
     }
 
+    /// How a story's tweets start. Tapping the Tweets heading, Show All or Show Key Tweets overrides it for that
+    /// story only (see `tweetChoices`).
+    enum TweetsDisplay: String, Codable, CaseIterable, Sendable {
+        /// The tweets HuggingNews picks for the story (up to 8), with Show All below them.
+        case keyTweets
+        /// Every tweet, newest first.
+        case all
+        /// The heading and a one-tweet preview.
+        case collapsed
+    }
+
     var defaultTab: AppSection = .feed
     var favoriteTags: [String] = []
     var mutedTags: [String] = []
@@ -79,6 +90,9 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
     var timelineDisplay: TimelineDisplay = .automatic
     /// Per-story open/folded choices, oldest first, capped at `timelineFoldLimit`.
     var timelineFolds: [TimelineFold] = []
+    var tweetsDisplay: TweetsDisplay = .keyTweets
+    /// Per-story tweet choices, oldest first, capped at `tweetChoiceLimit`.
+    var tweetChoices: [TweetsChoice] = []
     /// Legacy synced copy; no longer read. The device-local choice is AppEnvironment.iCloudSync.
     var iCloudSync = true
 
@@ -102,6 +116,25 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
         timelineFolds.removeAll { $0.story == story }
         timelineFolds.append(TimelineFold(story: story, expanded: expanded))
         if timelineFolds.count > Self.timelineFoldLimit { timelineFolds.removeFirst(timelineFolds.count - Self.timelineFoldLimit) }
+    }
+
+    /// A reader's choice for one story's tweets. `story` is that version's slug: each version has its own tweets.
+    struct TweetsChoice: Codable, Equatable, Sendable {
+        var story: String
+        var display: TweetsDisplay
+    }
+    static let tweetChoiceLimit = 100
+
+    /// The reader's choice for this story if they made one, otherwise the Tweets setting.
+    func tweetsDisplay(story: String) -> TweetsDisplay {
+        tweetChoices.last { $0.story == story }?.display ?? tweetsDisplay
+    }
+
+    /// Remembers the choice for one story; the oldest choices drop off past the limit.
+    mutating func setTweets(story: String, display: TweetsDisplay) {
+        tweetChoices.removeAll { $0.story == story }
+        tweetChoices.append(TweetsChoice(story: story, display: display))
+        if tweetChoices.count > Self.tweetChoiceLimit { tweetChoices.removeFirst(tweetChoices.count - Self.tweetChoiceLimit) }
     }
 
     /// Story sections in display order. Setting the default order (with no unknown names saved) clears the saved
@@ -131,5 +164,7 @@ nonisolated struct PreferencesValues: Codable, Equatable, Sendable {
         storySectionOrder = v(.storySectionOrder, d.storySectionOrder)
         timelineDisplay = v(.timelineDisplay, d.timelineDisplay)
         timelineFolds = v(.timelineFolds, d.timelineFolds)
+        tweetsDisplay = v(.tweetsDisplay, d.tweetsDisplay)
+        tweetChoices = v(.tweetChoices, d.tweetChoices)
     }
 }

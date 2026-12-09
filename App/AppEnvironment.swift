@@ -65,6 +65,12 @@ struct KeyNotPersisted: Error {}
         if let i = args.firstIndex(of: "-UITestFavoriteTopics"), args.indices.contains(i + 1) {
             prefs.values.favoriteTags = args[i + 1].split(separator: ",").map(String.init)
         }
+        // `-UITestTweetsFirst` puts Tweets above Timeline; `-UITestTweetsDisplay all` starts tweets in that mode.
+        if args.contains("-UITestTweetsFirst") { prefs.values.storySections = [.tweets, .timeline] }
+        if let i = args.firstIndex(of: "-UITestTweetsDisplay"), args.indices.contains(i + 1),
+           let display = PreferencesValues.TweetsDisplay(rawValue: args[i + 1]) {
+            prefs.values.tweetsDisplay = display
+        }
         return AppEnvironment(api: api, keyStore: keyStore, prefs: prefs, container: container, isPreview: true)
     }
 

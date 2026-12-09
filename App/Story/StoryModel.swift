@@ -29,6 +29,32 @@ import SwiftData
     var canLoadMoreTweets: Bool { hasKey() && tweets.count < tweetTotal && !isLoadingTweets }
     /// More tweets exist but need an API key.
     var tweetsNeedKey: Bool { !hasKey() && tweets.count < tweetTotal }
+    /// The tweets HuggingNews picked for this story (up to 8, tagged by role). The story response leaves out display
+    /// names, so they're filled in from the full list where it has the same tweet.
+    var keyTweets: [Tweet] {
+        guard let selected = story?.selectedTweets, !selected.isEmpty else { return [] }
+        let names = Dictionary(tweets.compactMap { t in t.authorDisplayName.map { (t.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        return selected.map { tweet in
+            var tweet = tweet
+            if tweet.authorDisplayName?.isEmpty ?? true { tweet.authorDisplayName = names[tweet.id] }
+            return tweet
+        }
+    }
+    /// Every tweet behind the story, as far as we know: the full list's total, or the story's own count before that loads.
+    var allTweetCount: Int { max(tweetTotal, story?.summary.tweetCount ?? 0, tweets.count) }
+    /// The mode the page can actually show: Key Tweets needs key tweets, so without them it shows them all.
+    func effectiveDisplay(_ display: PreferencesValues.TweetsDisplay) -> PreferencesValues.TweetsDisplay {
+        display == .keyTweets && keyTweets.isEmpty ? .all : display
+    }
+    /// The tweet cards on the page in `display` mode, in order.
+    func shownTweets(_ display: PreferencesValues.TweetsDisplay) -> [Tweet] {
+        switch effectiveDisplay(display) {
+        case .keyTweets: keyTweets
+        case .all: tweets
+        case .collapsed: []
+        }
+    }
+
     /// A timeline is only worth showing when there's more than one version.
     var showsTimeline: Bool { chain.count > 1 }
 
