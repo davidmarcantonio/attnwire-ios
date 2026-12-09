@@ -33,9 +33,12 @@ struct StoryView: View {
     /// The Next arrow appears once the Timeline or Tweets reach the screen, never over the summary.
     private var showsJump: Bool {
         guard let model, !model.tweets.isEmpty else { return false }
-        // `onScreen` carries each tweet's own visibility; `visibleAnchors` only sees the LazyVStack's direct children.
-        return JumpButton.shows(visible: visibleAnchors.union(onScreen), in: jumpTargets(model))
+        return JumpButton.shows(visible: jumpVisible, in: jumpTargets(model))
     }
+
+    /// What the Next arrow counts as on screen. `onScreen` carries each tweet's own visibility; `visibleAnchors`
+    /// only sees the LazyVStack's direct children, so on its own the arrow couldn't tell which tweet you're on.
+    private var jumpVisible: Set<String> { visibleAnchors.union(onScreen) }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -43,7 +46,7 @@ struct StoryView: View {
                 .overlay(alignment: .bottomTrailing) {
                     ZStack {
                         if let model, showsJump {
-                            JumpButton(targets: jumpTargets(model), visible: visibleAnchors, proxy: proxy)
+                            JumpButton(targets: jumpTargets(model), visible: jumpVisible, proxy: proxy)
                                 .padding()
                                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }
