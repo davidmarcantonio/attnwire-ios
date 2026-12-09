@@ -27,6 +27,12 @@ final class StoryFlowTests: XCTestCase {
 
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Remove from Saved"].waitForExistence(timeout: 5))
+        // Scrolling the story down minimizes the tab bar to Feed and Search; tapping the minimized tab brings every tab back.
+        let saved = app.buttons["Saved"].firstMatch
+        if !saved.exists {
+            app.buttons.matching(NSPredicate(format: "label == 'Feed' AND value == 'Collapsed'")).firstMatch.tap()
+        }
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "Tab bar should expand to show the Saved tab")
         app.buttons["Saved"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brightwell'")).firstMatch.waitForExistence(timeout: 10))
         snapshot(app, "saved")

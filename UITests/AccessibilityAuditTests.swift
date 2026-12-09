@@ -24,8 +24,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         // The feed can still be settling on first launch, swallowing the tap; retry once before failing.
-        // The story has loaded once its timeline or a tweet shows (the Next arrow stays hidden over the summary).
-        let loaded = app.buttons.matching(NSPredicate(format: "identifier == 'timeline-toggle' OR label == 'Open on X'")).firstMatch
+        // The story has opened once its back button shows. (The Next arrow stays hidden over the summary, and at the
+        // largest text sizes the timeline and tweets are screens below, outside the lazy stack's tree.)
+        let loaded = app.navigationBars.buttons["BackButton"]
         if !loaded.waitForExistence(timeout: 10) { row.tap() }
         XCTAssertTrue(loaded.waitForExistence(timeout: 10))
         audit(app, "Story")

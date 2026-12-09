@@ -33,7 +33,8 @@ struct StoryView: View {
     /// The Next arrow appears once the Timeline or Tweets reach the screen, never over the summary.
     private var showsJump: Bool {
         guard let model, !model.tweets.isEmpty else { return false }
-        return JumpButton.shows(visible: visibleAnchors, in: jumpTargets(model))
+        // `onScreen` carries each tweet's own visibility; `visibleAnchors` only sees the LazyVStack's direct children.
+        return JumpButton.shows(visible: visibleAnchors.union(onScreen), in: jumpTargets(model))
     }
 
     var body: some View {
