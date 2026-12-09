@@ -14,16 +14,25 @@ final class StoryFlowTests: XCTestCase {
         XCTAssertTrue(firstRow.waitForExistence(timeout: 10))
         firstRow.tap()
 
-        let next = app.buttons["Next tweet"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10), "Story should show the jump button once tweets load")
-        XCTAssertTrue(app.buttons["timeline-toggle"].exists)
+        XCTAssertTrue(app.buttons["timeline-toggle"].waitForExistence(timeout: 10), "Story should load its timeline")
         snapshot(app, "story-top")
+
+        // The Next arrow stays hidden over the summary and appears once the Timeline or Tweets are on screen.
+        let next = app.buttons["Next tweet"]
+        for _ in 0..<6 where !next.exists { app.swipeUp() }
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "Jump button should appear once the timeline is on screen")
 
         next.tap(); next.tap()
         snapshot(app, "story-tweets")
 
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Remove from Saved"].waitForExistence(timeout: 5))
+        // Scrolling the story down minimizes the tab bar to Feed and Search; tapping the minimized tab brings every tab back.
+        let saved = app.buttons["Saved"].firstMatch
+        if !saved.exists {
+            app.buttons.matching(NSPredicate(format: "label == 'Feed' AND value == 'Collapsed'")).firstMatch.tap()
+        }
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "Tab bar should expand to show the Saved tab")
         app.buttons["Saved"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brightwell'")).firstMatch.waitForExistence(timeout: 10))
         snapshot(app, "saved")

@@ -197,6 +197,14 @@ struct JumpButtonTests {
         #expect(JumpButton.next(after: ["t1", "t2"], in: targets) == "t2")
         #expect(JumpButton.next(after: ["t3"], in: targets) == nil)
     }
+
+    @Test func hiddenWhileOnlyTheSummaryIsOnScreen() {
+        let targets = ["timeline", "t1", "t2"]
+        #expect(!JumpButton.shows(visible: [], in: targets))
+        #expect(!JumpButton.shows(visible: ["summary"], in: targets))
+        #expect(JumpButton.shows(visible: ["summary", "timeline"], in: targets))
+        #expect(JumpButton.shows(visible: ["t2"], in: targets))
+    }
 }
 
 struct TweetTextTests {
