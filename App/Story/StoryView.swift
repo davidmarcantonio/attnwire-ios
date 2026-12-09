@@ -12,6 +12,7 @@ struct StoryView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(\.storyStep) private var storyStep
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var saved: [SavedStory]
     @State private var model: StoryModel?
     @State private var visibleAnchors: Set<String> = []
@@ -29,14 +30,24 @@ struct StoryView: View {
     private var isSaved: Bool { !saved.isEmpty }
     private var current: StorySummary? { model?.story?.summary ?? summary }
 
+    /// The Next arrow appears once the Timeline or Tweets reach the screen, never over the summary.
+    private var showsJump: Bool {
+        guard let model, !model.tweets.isEmpty else { return false }
+        return JumpButton.shows(visible: visibleAnchors, in: jumpTargets(model))
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             content(proxy)
                 .overlay(alignment: .bottomTrailing) {
-                    if let model, !model.tweets.isEmpty {
-                        JumpButton(targets: jumpTargets(model), visible: visibleAnchors, proxy: proxy)
-                            .padding()
+                    ZStack {
+                        if let model, showsJump {
+                            JumpButton(targets: jumpTargets(model), visible: visibleAnchors, proxy: proxy)
+                                .padding()
+                                .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                        }
                     }
+                    .animation(reduceMotion ? nil : .snappy, value: showsJump)
                 }
                 .task(id: model?.story?.summary.slug) { restorePosition(proxy) }
         }

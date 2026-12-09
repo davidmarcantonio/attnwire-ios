@@ -20,7 +20,7 @@ final class StoreScreenshotTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brightwell'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
-        XCTAssertTrue(app.buttons["Next tweet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["timeline-toggle"].waitForExistence(timeout: 10))
         settle()
         shot("03-story")
 

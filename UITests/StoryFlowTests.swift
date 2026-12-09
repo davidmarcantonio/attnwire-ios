@@ -14,10 +14,13 @@ final class StoryFlowTests: XCTestCase {
         XCTAssertTrue(firstRow.waitForExistence(timeout: 10))
         firstRow.tap()
 
-        let next = app.buttons["Next tweet"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10), "Story should show the jump button once tweets load")
-        XCTAssertTrue(app.buttons["timeline-toggle"].exists)
+        XCTAssertTrue(app.buttons["timeline-toggle"].waitForExistence(timeout: 10), "Story should load its timeline")
         snapshot(app, "story-top")
+
+        // The Next arrow stays hidden over the summary and appears once the Timeline or Tweets are on screen.
+        let next = app.buttons["Next tweet"]
+        for _ in 0..<6 where !next.exists { app.swipeUp() }
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "Jump button should appear once the timeline is on screen")
 
         next.tap(); next.tap()
         snapshot(app, "story-tweets")

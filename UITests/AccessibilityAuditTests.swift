@@ -24,8 +24,10 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         // The feed can still be settling on first launch, swallowing the tap; retry once before failing.
-        if !app.buttons["Next tweet"].waitForExistence(timeout: 10) { row.tap() }
-        XCTAssertTrue(app.buttons["Next tweet"].waitForExistence(timeout: 10))
+        // The story has loaded once its timeline or a tweet shows (the Next arrow stays hidden over the summary).
+        let loaded = app.buttons.matching(NSPredicate(format: "identifier == 'timeline-toggle' OR label == 'Open on X'")).firstMatch
+        if !loaded.waitForExistence(timeout: 10) { row.tap() }
+        XCTAssertTrue(loaded.waitForExistence(timeout: 10))
         audit(app, "Story")
         goBack(app)
 

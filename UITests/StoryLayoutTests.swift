@@ -201,8 +201,10 @@ final class StoryLayoutTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brightwell'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
-        if !app.buttons["Next tweet"].waitForExistence(timeout: 10) { row.tap() }
-        XCTAssertTrue(app.buttons["Next tweet"].waitForExistence(timeout: 10))
+        // The story has loaded once its timeline or a tweet shows (the Next arrow stays hidden over the summary).
+        let loaded = app.buttons.matching(NSPredicate(format: "identifier == 'timeline-toggle' OR label == 'Open on X'")).firstMatch
+        if !loaded.waitForExistence(timeout: 10) { row.tap() }
+        XCTAssertTrue(loaded.waitForExistence(timeout: 10))
     }
 
     /// An earlier version's row in the timeline.

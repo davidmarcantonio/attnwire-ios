@@ -20,6 +20,11 @@ struct JumpButton: View {
             .disabled(next == nil)
     }
 
+    /// Shown only once the Timeline or a tweet is on screen, so it never floats over the summary text.
+    static func shows(visible: Set<String>, in targets: [String]) -> Bool {
+        targets.contains(where: visible.contains)
+    }
+
     /// The target after the topmost visible one; the first target if none is visible yet.
     var next: String? { Self.next(after: visible, in: targets) }
 
