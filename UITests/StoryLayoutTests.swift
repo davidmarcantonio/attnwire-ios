@@ -74,7 +74,9 @@ final class StoryLayoutTests: XCTestCase {
         let timelineHandle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder Timeline'")).firstMatch
         XCTAssertTrue(tweetsHandle.waitForExistence(timeout: 5))
         tweetsHandle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.6, thenDragTo: timelineHandle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)))
+            // A slow drag that holds at the end: a quick one sometimes lets go before the list commits the move.
+            .press(forDuration: 1.0, thenDragTo: timelineHandle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)),
+                   withVelocity: .slow, thenHoldForDuration: 0.5)
         sleep(1)
         XCTAssertLessThan(tweetsHandle.frame.minY, timelineHandle.frame.minY, "Tweets should now be first")
         XCTAssertTrue(app.buttons["Reset to Default"].isEnabled)
