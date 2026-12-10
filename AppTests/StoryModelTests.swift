@@ -61,6 +61,22 @@ struct StoryModelTests {
         #expect(offset == "100")
     }
 
+    @Test func bigStoryLoadsOnePageAtATime() async throws {
+        let keyed = RouteTransport([
+            "/stories/\(Self.slug)": .fixture("story"),
+            "/chain": .fixture("chain"),
+            "/tweets": .json(tweetsJSON(count: 100, total: 660)),
+        ])
+        let k = model(keyed, key: true)
+        await k.load()
+        // Opening the story fetches the first page only, whatever the total.
+        #expect(keyed.requests(endingWith: "/tweets").count == 1)
+        #expect(k.tweetsRemaining == 560)
+        #expect(k.nextTweetPageSize == 100)
+        #expect(TweetsSection.moreTitle(next: k.nextTweetPageSize, remaining: k.tweetsRemaining) == "Show 100 More")
+        #expect(TweetsSection.moreTitle(next: 60, remaining: 60) == "Show Last 60")
+    }
+
     @Test func chainMarksCurrentStory() async {
         let t = RouteTransport([
             "/stories/\(Self.slug)": .fixture("story"),

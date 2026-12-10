@@ -27,6 +27,12 @@ import SwiftData
 
     /// More tweets exist on the server and we're allowed to page (anonymous gets the first page only).
     var canLoadMoreTweets: Bool { hasKey() && tweets.count < tweetTotal && !isLoadingTweets }
+    /// Tweets the server has that aren't loaded yet.
+    var tweetsRemaining: Int { max(tweetTotal - tweets.count, 0) }
+    /// How many the next tap of Show More brings in.
+    var nextTweetPageSize: Int { min(Self.tweetPageSize, tweetsRemaining) }
+    /// The API's largest page.
+    static let tweetPageSize = 100
     /// More tweets exist but need an API key.
     var tweetsNeedKey: Bool { !hasKey() && tweets.count < tweetTotal }
     /// The tweets HuggingNews picked for this story (up to 8, tagged by role). The story response leaves out display
@@ -99,7 +105,7 @@ import SwiftData
     private func loadFirstTweets() async {
         isLoadingTweets = true
         defer { isLoadingTweets = false }
-        if let page = try? await api.tweets(slug, offset: 0, limit: 100) {
+        if let page = try? await api.tweets(slug, offset: 0, limit: Self.tweetPageSize) {
             tweets = page.tweets
             tweetTotal = max(page.total, page.tweets.count)
         } else if let selected = story?.selectedTweets {
@@ -112,7 +118,7 @@ import SwiftData
         guard canLoadMoreTweets else { return }
         isLoadingTweets = true
         defer { isLoadingTweets = false }
-        guard let page = try? await api.tweets(slug, offset: tweets.count, limit: 100) else { return }
+        guard let page = try? await api.tweets(slug, offset: tweets.count, limit: Self.tweetPageSize) else { return }
         let known = Set(tweets.map(\.id))
         tweets += page.tweets.filter { !known.contains($0.id) }
         tweetTotal = max(page.total, tweets.count)

@@ -41,6 +41,20 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(app.buttons["timeline-toggle"].value as? String, "Expanded", "The choice should carry to the next story")
     }
 
+    /// All Tweets puts each card in its own lazy row below the timeline; folding from the bottom still lands on the heading.
+    @MainActor func testLongTimelineFoldsWithAllTweetsBelow() throws {
+        let app = launch(["-UITestLongTimeline", "-UITestTweetsDisplay", "all"])
+        openStory(app)
+        let toggle = app.buttons["timeline-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.tap()
+        let fold = app.buttons["timeline-fold"]
+        for _ in 0..<30 where !fold.isHittable { app.swipeUp() }
+        fold.tap()
+        XCTAssertTrue(toggle.waitForHittable(timeout: 5), "Folding should scroll the heading back into view")
+        XCTAssertEqual(toggle.value as? String, "Collapsed")
+    }
+
     /// A short timeline starts open and folds on tap.
     @MainActor func testShortTimelineFoldsOnTap() throws {
         let app = launch([])
@@ -126,6 +140,52 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertFalse(app.buttons["tweets-show-all"].exists)
         preview.tap()
         XCTAssertTrue(app.buttons["tweets-show-all"].waitForExistence(timeout: 5))
+    }
+
+    /// A 660-tweet story: Show All brings the first 100, and the rest arrive one page per tap, never on their own.
+    @MainActor func testBigStoryPagesOnTap() throws { try bigStory([], "light", toTheEnd: true) }
+    @MainActor func testBigStoryScreenshotDark() throws { try bigStory(["-UITestDarkMode"], "dark", toTheEnd: false) }
+
+    @MainActor private func bigStory(_ args: [String], _ mode: String, toTheEnd: Bool) throws {
+        let app = launch(["-UITestTweetsFirst", "-UITestBigStory"] + args)
+        openStory(app)
+        let showAll = app.buttons["tweets-show-all"]
+        for _ in 0..<12 where !showAll.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(showAll.label.contains("660"), "Show All should count every tweet: \(showAll.label)")
+        showAll.tap()
+
+        let more = app.buttons["tweets-load-more"]
+        let progress = app.staticTexts["tweets-progress"]
+        for _ in 0..<60 where !more.isHittable { app.swipeUp() }
+        XCTAssertTrue(more.isHittable, "100 tweets should end in Show More")
+        XCTAssertEqual(more.label, "Show 100 More")
+        XCTAssertEqual(progress.label, "100 of 660 shown")
+        // Sitting at the bottom must not pull the next page by itself.
+        sleep(2)
+        XCTAssertEqual(progress.label, "100 of 660 shown")
+        sleep(1)
+        shot(app, "\(mode)-big-1-show-more")
+        guard toTheEnd else { return }
+
+        // New cards land above the button and push it off screen, so scroll back down to it after each page.
+        func nextPage() {
+            more.tap()
+            sleep(1)
+            for _ in 0..<60 where !(more.isHittable && progress.exists) { app.swipeUp(velocity: .fast) }
+        }
+        nextPage()
+        XCTAssertEqual(progress.label, "200 of 660 shown")
+        XCTAssertEqual(more.label, "Show 100 More")
+        for _ in 0..<4 { nextPage() }
+        XCTAssertEqual(progress.label, "600 of 660 shown")
+        XCTAssertEqual(more.label, "Show Last 60")
+        sleep(1)
+        shot(app, "\(mode)-big-2-show-last")
+        more.tap()
+        sleep(1)
+        for _ in 0..<30 { app.swipeUp(velocity: .fast) }
+        XCTAssertFalse(more.exists, "The button should go once every tweet is in")
+        XCTAssertFalse(progress.exists)
     }
 
     /// Before and after screens for review: All Tweets (the 1.1 behaviour), Key Tweets, folded, and Settings.
