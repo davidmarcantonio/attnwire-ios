@@ -5,7 +5,7 @@ import TipKit
 /// once it's closed or the feature has been used.
 enum AppTips {
     /// Counted each time a story opens, so the later tips wait until someone has read a few.
-    static let storyOpened = Tips.Event(id: "storyOpened")
+    nonisolated static let storyOpened = Tips.Event(id: "storyOpened")
 
     /// Sets up TipKit at launch. UI tests hide every tip unless `-UITestShowTips` asks for all of them.
     static func configure(arguments: [String] = ProcessInfo.processInfo.arguments) {
