@@ -8,10 +8,16 @@ import TipKit
 /// tweet newest first, or folded to a one-tweet preview. Key Tweets keeps the section the same height on a 3-tweet
 /// story and a 1,000-tweet one, so a Timeline below it stays in reach. The heading folds and opens the section; the
 /// choice is saved per story, and stories the reader hasn't touched follow the Tweets setting.
+///
+/// The body is a `Group`, not a stack, so each card lands as its own row of the story's `LazyVStack` and only the
+/// cards on screen get built. A 660-tweet story used to build every card at once. Further pages load only on a tap.
 struct TweetsSection: View {
     let model: StoryModel
     let rotorSpace: Namespace.ID
     var onScreen: Binding<Set<String>> = .constant([])
+    /// Brings the heading back to the top after the list changes length under the reader (Show All, Show Key
+    /// Tweets, fold). With lazy rows the stack otherwise holds whatever row is on screen, which can land far away.
+    var onDisplayChange: () -> Void = {}
 
     @Environment(Preferences.self) private var prefs
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,15 +28,20 @@ struct TweetsSection: View {
     private var hasMoreThanKey: Bool { !model.keyTweets.isEmpty && model.allTweetCount > model.keyTweets.count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        Group {
             heading
                 .id("tweets")
+                // The page's rows sit 12 pt apart; this keeps 24 pt between sections, as before.
+                .padding(.top, 12)
             switch display {
             case .collapsed:
                 preview
             case .keyTweets:
-                cards(model.keyTweets)
-                if hasMoreThanKey { showAllButton }
+                // At most 8 cards: one row is cheap, and keeps the common layout as it was before lazy cards.
+                VStack(spacing: 12) {
+                    cards(model.keyTweets)
+                    if hasMoreThanKey { showAllButton }
+                }
             case .all:
                 if hasMoreThanKey { allNote }
                 if model.tweets.isEmpty { emptyState }
@@ -162,18 +173,43 @@ struct TweetsSection: View {
         }
     }
 
+    /// Under All mode's list: how far through you are and a button for the next page. Pages never load by themselves,
+    /// so a huge story costs only the pages the reader asks for.
     @ViewBuilder private var footer: some View {
-        if model.canLoadMoreTweets {
-            Button("Load More Tweets") { Task { await model.loadMoreTweets() } }
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .onAppear { Task { await model.loadMoreTweets() } }
-        } else if model.isLoadingTweets, !model.tweets.isEmpty {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+        if model.canLoadMoreTweets || (model.isLoadingTweets && !model.tweets.isEmpty) {
+            VStack(spacing: 6) {
+                Button { Task { await model.loadMoreTweets() } } label: {
+                    ZStack {
+                        // Both labels stay laid out so the button keeps its size while a page loads.
+                        Label(Self.moreTitle(next: model.nextTweetPageSize, remaining: model.tweetsRemaining),
+                              systemImage: "chevron.down")
+                            .opacity(model.isLoadingTweets ? 0 : 1)
+                        ProgressView().opacity(model.isLoadingTweets ? 1 : 0)
+                    }
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(model.isLoadingTweets)
+                .accessibilityLabel(model.isLoadingTweets ? "Loading tweets"
+                                    : Self.moreTitle(next: model.nextTweetPageSize, remaining: model.tweetsRemaining))
+                .accessibilityIdentifier("tweets-load-more")
+                Text("\(model.tweets.count) of \(model.tweetTotal) shown")
+                    .font(.footnote)
+                    .foregroundStyle(Color.mutedText)
+                    .accessibilityIdentifier("tweets-progress")
+            }
         } else if model.tweetsNeedKey {
             Label("Showing \(model.tweets.count) of \(model.tweetTotal) tweets. Add your HuggingNews API key in Settings to see all.",
                   systemImage: "key")
                 .font(.footnote).foregroundStyle(.secondary)
         }
+    }
+
+    /// "Show 100 More", or "Show Last 60" when that's the end of the list.
+    static func moreTitle(next: Int, remaining: Int) -> String {
+        next >= remaining ? "Show Last \(remaining)" : "Show \(next) More"
     }
 
     // MARK: - Changes
@@ -190,7 +226,7 @@ struct TweetsSection: View {
     }
 
     private func set(_ display: PreferencesValues.TweetsDisplay) {
-        let change = { prefs.values.setTweets(story: model.slug, display: display) }
+        let change = { prefs.values.setTweets(story: model.slug, display: display); onDisplayChange() }
         if reduceMotion { change() } else { withAnimation(.snappy, change) }
     }
 }
@@ -279,10 +315,13 @@ struct TweetCard: View {
 }
 
 enum TweetText {
+    /// Built once: making a detector per card was a measurable share of a long list's layout time.
+    private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
     /// Tweet text with tappable links; the API's "best bit" quote is bolded and tinted so it stands out without color alone.
     static func attributed(_ text: String, highlight: String?) -> AttributedString {
         var s = AttributedString(text)
-        if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
+        if let detector = linkDetector {
             let ns = text as NSString
             for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
                 guard let url = match.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
