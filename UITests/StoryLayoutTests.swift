@@ -41,6 +41,20 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(app.buttons["timeline-toggle"].value as? String, "Expanded", "The choice should carry to the next story")
     }
 
+    /// All Tweets puts each card in its own lazy row below the timeline; folding from the bottom still lands on the heading.
+    @MainActor func testLongTimelineFoldsWithAllTweetsBelow() throws {
+        let app = launch(["-UITestLongTimeline", "-UITestTweetsDisplay", "all"])
+        openStory(app)
+        let toggle = app.buttons["timeline-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.tap()
+        let fold = app.buttons["timeline-fold"]
+        for _ in 0..<30 where !fold.isHittable { app.swipeUp() }
+        fold.tap()
+        XCTAssertTrue(toggle.waitForHittable(timeout: 5), "Folding should scroll the heading back into view")
+        XCTAssertEqual(toggle.value as? String, "Collapsed")
+    }
+
     /// A short timeline starts open and folds on tap.
     @MainActor func testShortTimelineFoldsOnTap() throws {
         let app = launch([])
