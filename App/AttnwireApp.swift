@@ -6,7 +6,9 @@ import SwiftData
 @main
 struct AttnwireApp: App {
     @State private var env: AppEnvironment =
-        ProcessInfo.processInfo.arguments.contains("-UITestStubAPI") ? .preview() : .live()
+        ProcessInfo.processInfo.arguments.contains("-UITestStubAPI")
+            // `-UITestBigStory` is a keyed reader on a 660-tweet story, so paging past the first 100 works.
+            ? .preview(key: ProcessInfo.processInfo.arguments.contains("-UITestBigStory") ? "uitest" : nil) : .live()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

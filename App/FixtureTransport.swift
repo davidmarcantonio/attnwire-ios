@@ -26,6 +26,12 @@ nonisolated struct FixtureTransport: HTTPTransport {
         if name == "tweets", ProcessInfo.processInfo.arguments.contains("-UITestManyTweets") {
             data = Self.stretchTweets(data, to: 100, total: 237)
         }
+        // `-UITestBigStory`: a 660-tweet story served 100 at a time, honoring `offset`.
+        if name == "tweets", ProcessInfo.processInfo.arguments.contains("-UITestBigStory") {
+            let offset = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "offset" }.flatMap { Int($0.value ?? "") } ?? 0
+            data = Self.pageTweets(data, offset: offset, limit: 100, total: 660)
+        }
         return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
 
@@ -54,6 +60,21 @@ nonisolated struct FixtureTransport: HTTPTransport {
         }
         root["total"] = total
         root["truncated"] = true
+        return (try? JSONSerialization.data(withJSONObject: root)) ?? data
+    }
+
+    /// One page of a `total`-tweet story built from the fixture's tweets, with ids unique across pages.
+    static func pageTweets(_ data: Data, offset: Int, limit: Int, total: Int) -> Data {
+        guard var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tweets = root["tweets"] as? [[String: Any]], !tweets.isEmpty else { return data }
+        let range = offset..<min(offset + limit, total)
+        root["tweets"] = range.map { i -> [String: Any] in
+            var t = tweets[i % tweets.count]
+            t["tweetId"] = "big-\(i)"
+            return t
+        }
+        root["total"] = total
+        root["truncated"] = range.upperBound < total
         return (try? JSONSerialization.data(withJSONObject: root)) ?? data
     }
 

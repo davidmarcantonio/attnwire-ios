@@ -100,7 +100,8 @@ struct StoryView: View {
 
     private func scroll(_ proxy: ScrollViewProxy) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
+            // 12 pt rows: tweet cards are rows of their own (see TweetsSection), and each section adds 12 pt on top.
+            LazyVStack(alignment: .leading, spacing: 12) {
                 header.id("summary")
                 if let model {
                     ForEach(prefs.values.storySections, id: \.self) { section in
@@ -111,6 +112,7 @@ struct StoryView: View {
                                                 onFold: { scrollToTimeline(proxy) })
                                     .id("timeline")
                                     .reportsVisibility("timeline", into: $onScreen)
+                                    .padding(.top, 12)
                             }
                         case .tweets:
                             TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
