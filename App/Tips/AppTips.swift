@@ -40,11 +40,11 @@ enum AppTips {
         var image: Image? { Image(systemName: "hand.draw") }
     }
 
-    /// Feed filter, once someone has read a few stories and has no favorites yet.
+    /// Feed, once someone has read a few stories and has no favorites yet.
     struct FavoriteTopics: Tip {
         @Parameter static var hasFavorites: Bool = false
         var title: Text { Text("Pin the topics you follow") }
-        var message: Text? { Text("Add favorite topics in Settings > Feed. They become one-tap shortcuts.") }
+        var message: Text? { Text("Add favorite topics in Settings > Feed. They become one-tap shortcuts at the top of the feed.") }
         var image: Image? { Image(systemName: "pin") }
         var rules: [Rule] {
             #Rule(Self.$hasFavorites) { $0 == false }

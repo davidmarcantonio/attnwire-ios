@@ -40,7 +40,6 @@ struct FeedView: View {
                         ToolbarItem(placement: .topBarLeading) {
                             TagFilterMenu(selection: Binding(get: { model.selectedTags }, set: { model.selectedTags = $0 }),
                                           favorites: prefs.values.favoriteTags)
-                                .popoverTip(AppTips.FavoriteTopics(), arrowEdge: .top)
                         }
                     }
                     ToolbarSpacer(.flexible)
@@ -136,6 +135,10 @@ struct FeedView: View {
             if model.isOffline { OfflineHeader() }
             if prefs.values.leadingSwipe == .save, prefs.values.trailingSwipe == .markRead, !groups.isEmpty {
                 TipView(AppTips.SwipeActions())
+                    .listRowSeparator(.hidden)
+            }
+            if topic == nil, prefs.values.favoriteTags.isEmpty, !groups.isEmpty {
+                TipView(AppTips.FavoriteTopics())
                     .listRowSeparator(.hidden)
             }
             if topic == nil, !SidebarLayout.isShown(sizeClass), !prefs.values.favoriteTags.isEmpty {

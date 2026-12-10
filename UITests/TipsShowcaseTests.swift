@@ -18,20 +18,17 @@ final class TipsShowcaseTests: XCTestCase {
         pause(2.5)
         shot("\(tag)-1-feed-tips")
 
-        // The favorites popover sits over the toolbar; tapping outside it closes it.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
-        pause(1.5)
-        shot("\(tag)-2-feed-swipe-tip")
-
         let markAll = app.buttons["Mark All as Read"].firstMatch
         if markAll.waitForExistence(timeout: 5) {
             markAll.tap()
-            pause(2)
+            pause(0.3)
+            shot("\(tag)-2-mark-all-bounce")
+            pause(1.7)
             if app.buttons["Undo"].exists { app.buttons["Undo"].tap() }
             pause(1)
         }
 
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brightwell'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Brightwell'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(app.buttons["timeline-toggle"].waitForExistence(timeout: 10))
