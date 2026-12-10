@@ -22,7 +22,7 @@ enum AppTips {
     struct FoldSections: Tip {
         var title: Text { Text("Fold what you skip") }
         var message: Text? { Text("Tap Timeline or Tweets to fold or open it. Each story remembers your choice.") }
-        var image: Image? { Image(systemName: "chevron.right") }
+        var image: Image? { Image(systemName: "chevron.up.chevron.down") }
     }
 
     /// Story page, after a few stories: the section order and starting tweet list are settings.
