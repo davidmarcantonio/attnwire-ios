@@ -123,8 +123,15 @@ final class StoryLayoutTests: XCTestCase {
         for _ in 0..<3 where !toggle.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(toggle.isHittable, "The timeline should follow right after the key tweets")
 
+        let toggleY = toggle.frame.minY
         showAll.tap()
         let showKey = app.buttons["tweets-show-key"]
+        // Show All opens in place: the page doesn't jump back up to the heading or down past the new tweets.
+        sleep(1)
+        XCTAssertFalse(showKey.isHittable, "Show All shouldn't scroll back up to the top of the tweets")
+        XCTAssertFalse(toggle.isHittable, "The timeline should move down below the new tweets (was at \(toggleY))")
+        XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "arrow.up.right.square")
+            .allElementsBoundByIndex.filter(\.isHittable).count, 0, "Tweets should fill the screen where Show All was")
         for _ in 0..<12 where !showKey.isHittable { app.swipeDown(velocity: .slow) }
         XCTAssertTrue(showKey.waitForHittable(timeout: 5))
         XCTAssertFalse(app.buttons["tweets-show-all"].exists)
