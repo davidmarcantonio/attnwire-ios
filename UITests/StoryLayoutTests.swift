@@ -157,7 +157,7 @@ final class StoryLayoutTests: XCTestCase {
         func nextPage() {
             more.tap()
             sleep(1)
-            for _ in 0..<60 where !(more.isHittable && progress.exists) { app.swipeUp() }
+            for _ in 0..<60 where !(more.isHittable && progress.exists) { app.swipeUp(velocity: .fast) }
         }
         nextPage()
         XCTAssertEqual(progress.label, "200 of 660 shown")
@@ -169,7 +169,7 @@ final class StoryLayoutTests: XCTestCase {
         shot(app, "\(mode)-big-2-show-last")
         more.tap()
         sleep(1)
-        for _ in 0..<30 { app.swipeUp() }
+        for _ in 0..<30 { app.swipeUp(velocity: .fast) }
         XCTAssertFalse(more.exists, "The button should go once every tweet is in")
         XCTAssertFalse(progress.exists)
     }

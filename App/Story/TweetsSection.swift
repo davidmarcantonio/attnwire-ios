@@ -14,6 +14,9 @@ struct TweetsSection: View {
     let model: StoryModel
     let rotorSpace: Namespace.ID
     var onScreen: Binding<Set<String>> = .constant([])
+    /// Brings the heading back to the top after the list changes length under the reader (Show All, Show Key
+    /// Tweets, fold). With lazy rows the stack otherwise holds whatever row is on screen, which can land far away.
+    var onDisplayChange: () -> Void = {}
 
     @Environment(Preferences.self) private var prefs
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -218,7 +221,7 @@ struct TweetsSection: View {
     }
 
     private func set(_ display: PreferencesValues.TweetsDisplay) {
-        let change = { prefs.values.setTweets(story: model.slug, display: display) }
+        let change = { prefs.values.setTweets(story: model.slug, display: display); onDisplayChange() }
         if reduceMotion { change() } else { withAnimation(.snappy, change) }
     }
 }

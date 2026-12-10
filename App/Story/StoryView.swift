@@ -107,11 +107,11 @@ struct StoryView: View {
                     // Spelled out rather than a ForEach over the order, so TweetsSection's rows sit directly in the
                     // lazy stack next to the timeline.
                     if prefs.values.storySections.first == .tweets {
-                        tweetsSection(model)
+                        tweetsSection(model, proxy)
                         timelineSection(model, proxy)
                     } else {
                         timelineSection(model, proxy)
-                        tweetsSection(model)
+                        tweetsSection(model, proxy)
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
@@ -229,27 +229,30 @@ struct StoryView: View {
         prefs.values.tweetsDisplay(story: model.slug)
     }
 
-    /// Brings the folded timeline heading back to the top. The fold animates, and when little sits below the
-    /// timeline (Key Tweets, a short story) the scroll offset is clamped mid-collapse, so scroll again once it settles.
+    /// Folding from the Fold Timeline button at the bottom of a long list brings the heading back to the top.
     @ViewBuilder private func timelineSection(_ model: StoryModel, _ proxy: ScrollViewProxy) -> some View {
         if model.showsTimeline {
             TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace,
-                            onFold: { scrollToTimeline(proxy) })
+                            onFold: { scrollToSection("timeline", proxy) })
                 .id("timeline")
                 .reportsVisibility("timeline", into: $onScreen)
                 .padding(.top, 12)
         }
     }
 
-    private func tweetsSection(_ model: StoryModel) -> some View {
-        TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
+    private func tweetsSection(_ model: StoryModel, _ proxy: ScrollViewProxy) -> some View {
+        TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen,
+                      onDisplayChange: { scrollToSection("tweets", proxy) })
     }
 
-    private func scrollToTimeline(_ proxy: ScrollViewProxy) {
-        proxy.scrollTo("timeline", anchor: .top)
+    /// Brings a section heading to the top after the section changes length. Called inside the change's animation,
+    /// so the scroll moves with it; scrolls again once it settles, because lazy rows below are measured late and a
+    /// short page clamps the offset mid-animation.
+    private func scrollToSection(_ id: String, _ proxy: ScrollViewProxy) {
+        proxy.scrollTo(id, anchor: .top)
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
-            proxy.scrollTo("timeline", anchor: .top)
+            proxy.scrollTo(id, anchor: .top)
         }
     }
 
