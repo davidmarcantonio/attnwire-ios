@@ -2,12 +2,15 @@ import SwiftUI
 import Combine
 import CoreData
 import SwiftData
+import TipKit
 
 @main
 struct AttnwireApp: App {
     @State private var env: AppEnvironment =
         ProcessInfo.processInfo.arguments.contains("-UITestStubAPI") ? .preview() : .live()
     @Environment(\.scenePhase) private var scenePhase
+
+    init() { AppTips.configure() }
 
     var body: some Scene {
         WindowGroup {

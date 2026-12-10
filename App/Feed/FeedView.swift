@@ -1,6 +1,7 @@
 import HuggingNewsKit
 import SwiftData
 import SwiftUI
+import TipKit
 
 struct FeedView: View {
     @Binding var showSettings: Bool
@@ -18,6 +19,9 @@ struct FeedView: View {
     @State private var visibleSlugs: Set<String> = []
     /// Slugs the last Mark All as Read added, while its Undo is offered.
     @State private var undoSlugs: [String] = []
+    /// Bumped each time Mark All as Read marks something, so the checkmark bounces once per use.
+    @State private var markTick = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -36,12 +40,15 @@ struct FeedView: View {
                         ToolbarItem(placement: .topBarLeading) {
                             TagFilterMenu(selection: Binding(get: { model.selectedTags }, set: { model.selectedTags = $0 }),
                                           favorites: prefs.values.favoriteTags)
+                                .popoverTip(AppTips.FavoriteTopics(), arrowEdge: .top)
                         }
                     }
                     ToolbarSpacer(.flexible)
                     if let model, !model.visibleGroups.isEmpty {
                         ToolbarItem {
                             Button("Mark All as Read", systemImage: "checkmark.circle") { markAllRead(model) }
+                                .symbolEffect(.bounce, value: markTick)
+                                .symbolEffectsRemoved(reduceMotion)
                                 .accessibilityHint("Marks every story in this feed as read")
                         }
                     }
@@ -57,6 +64,7 @@ struct FeedView: View {
             }
             await model?.refresh()
         }
+        .task(id: prefs.values.favoriteTags.isEmpty) { AppTips.FavoriteTopics.hasFavorites = !prefs.values.favoriteTags.isEmpty }
         .overlay(alignment: .bottom) {
             if !undoSlugs.isEmpty {
                 UndoBar(message: "Marked \(undoSlugs.count) as read") {
@@ -80,6 +88,7 @@ struct FeedView: View {
         let slugs = model.visibleGroups.flatMap(\.stories).map(\.slug)
         let added = ReadStore.markAllRead(slugs, in: env.context)
         guard !added.isEmpty else { return }
+        markTick += 1
         undoSlugs = added
         AccessibilityNotification.Announcement("Marked \(added.count) stories as read").post()
     }
@@ -125,6 +134,10 @@ struct FeedView: View {
         let groups = model.visibleGroups
         return ScrollViewReader { proxy in List {
             if model.isOffline { OfflineHeader() }
+            if prefs.values.leadingSwipe == .save, prefs.values.trailingSwipe == .markRead, !groups.isEmpty {
+                TipView(AppTips.SwipeActions())
+                    .listRowSeparator(.hidden)
+            }
             if topic == nil, !SidebarLayout.isShown(sizeClass), !prefs.values.favoriteTags.isEmpty {
                 TopicChips(favorites: prefs.values.favoriteTags,
                            selection: Binding(get: { model.selectedTags }, set: { model.selectedTags = $0 }))
@@ -219,6 +232,7 @@ struct TopicChips: View {
 struct PinTopicButton: View {
     let slug: String
     @Environment(Preferences.self) private var prefs
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let pinned = prefs.values.favoriteTags.contains(slug)
@@ -229,6 +243,9 @@ struct PinTopicButton: View {
                 prefs.values.favoriteTags.append(slug)
             }
         }
+        .contentTransition(.symbolEffect(.replace))
+        .symbolEffect(.bounce, value: pinned)
+        .symbolEffectsRemoved(reduceMotion)
     }
 }
 

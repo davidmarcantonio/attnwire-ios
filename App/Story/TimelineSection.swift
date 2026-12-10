@@ -1,5 +1,6 @@
 import HuggingNewsKit
 import SwiftUI
+import TipKit
 
 /// Earlier versions and follow-ups, oldest first, as a dot timeline. Tap a version to open it.
 /// The heading folds the list away. The choice is saved per story (`timelineFolds`); stories the reader hasn't touched
@@ -113,7 +114,10 @@ struct TimelineSection: View {
         .transition(.opacity)
     }
 
-    private func toggle() { set(expanded: !expanded) }
+    private func toggle() {
+        AppTips.FoldSections().invalidate(reason: .actionPerformed)
+        set(expanded: !expanded)
+    }
 
     private func set(expanded: Bool) {
         let change = { prefs.values.setTimeline(story: storyKey, expanded: expanded) }

@@ -1,6 +1,7 @@
 import HuggingNewsKit
 import SwiftData
 import SwiftUI
+import TipKit
 
 /// One story: summary, timeline of versions, and the tweets behind it.
 struct StoryView: View {
@@ -20,6 +21,8 @@ struct StoryView: View {
     /// Paragraphs, the timeline and tweets now on screen, so a fold or resize keeps the reader's place.
     @State private var onScreen: Set<String> = []
     @Namespace private var rotorSpace
+    /// Bumped on each save (not on removal), so the bookmark bounces only when a story goes in.
+    @State private var saveBounce = 0
 
     init(slug: String, summary: StorySummary? = nil) {
         self.slug = slug
@@ -64,6 +67,7 @@ struct StoryView: View {
                 model = StoryModel(slug: slug, api: env.api, hasKey: { env.hasKey },
                                    savedSnapshot: { SavedStoryStore.fetch(slug, in: context)?.snapshot })
                 StoryModel.didOpen(slug, markRead: prefs.values.markRead, in: context)
+                Task { await AppTips.storyOpened.donate() }
             }
             await model?.load()
             refreshSnapshotIfSaved()
@@ -103,6 +107,10 @@ struct StoryView: View {
             LazyVStack(alignment: .leading, spacing: 24) {
                 header.id("summary")
                 if let model {
+                    if model.showsTimeline || !model.tweets.isEmpty {
+                        TipView(AppTips.FoldSections())
+                        TipView(AppTips.StoryPageSettings())
+                    }
                     ForEach(prefs.values.storySections, id: \.self) { section in
                         switch section {
                         case .timeline:
@@ -172,6 +180,9 @@ struct StoryView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button(isSaved ? "Remove from Saved" : "Save", systemImage: isSaved ? "bookmark.fill" : "bookmark") { toggleSave() }
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: saveBounce)
+                .symbolEffectsRemoved(reduceMotion)
                 .keyboardShortcut("s", modifiers: [])
                 .sensoryFeedback(.success, trigger: isSaved) { _, _ in prefs.values.haptics }
             if let current {
@@ -200,6 +211,7 @@ struct StoryView: View {
             SavedStoryStore.remove(slug, in: context)
         } else if let current {
             SavedStoryStore.save(slug: slug, title: current.title, snapshot: model?.snapshotData, in: context)
+            saveBounce += 1
         }
     }
 
