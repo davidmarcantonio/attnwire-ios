@@ -36,8 +36,11 @@ struct TweetsSection: View {
             case .collapsed:
                 preview
             case .keyTweets:
-                cards(model.keyTweets)
-                if hasMoreThanKey { showAllButton }
+                // At most 8 cards, so one row: lazy rows here left a blank page after folding a long timeline above.
+                VStack(spacing: 12) {
+                    cards(model.keyTweets)
+                    if hasMoreThanKey { showAllButton }
+                }
             case .all:
                 if hasMoreThanKey { allNote }
                 if model.tweets.isEmpty { emptyState }
