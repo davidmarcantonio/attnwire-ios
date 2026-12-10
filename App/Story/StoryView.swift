@@ -104,19 +104,14 @@ struct StoryView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 header.id("summary")
                 if let model {
-                    ForEach(prefs.values.storySections, id: \.self) { section in
-                        switch section {
-                        case .timeline:
-                            if model.showsTimeline {
-                                TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace,
-                                                onFold: { scrollToTimeline(proxy) })
-                                    .id("timeline")
-                                    .reportsVisibility("timeline", into: $onScreen)
-                                    .padding(.top, 12)
-                            }
-                        case .tweets:
-                            TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
-                        }
+                    // Spelled out rather than a ForEach over the order, so TweetsSection's rows sit directly in the
+                    // lazy stack next to the timeline.
+                    if prefs.values.storySections.first == .tweets {
+                        tweetsSection(model)
+                        timelineSection(model, proxy)
+                    } else {
+                        timelineSection(model, proxy)
+                        tweetsSection(model)
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
@@ -236,6 +231,20 @@ struct StoryView: View {
 
     /// Brings the folded timeline heading back to the top. The fold animates, and when little sits below the
     /// timeline (Key Tweets, a short story) the scroll offset is clamped mid-collapse, so scroll again once it settles.
+    @ViewBuilder private func timelineSection(_ model: StoryModel, _ proxy: ScrollViewProxy) -> some View {
+        if model.showsTimeline {
+            TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace,
+                            onFold: { scrollToTimeline(proxy) })
+                .id("timeline")
+                .reportsVisibility("timeline", into: $onScreen)
+                .padding(.top, 12)
+        }
+    }
+
+    private func tweetsSection(_ model: StoryModel) -> some View {
+        TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
+    }
+
     private func scrollToTimeline(_ proxy: ScrollViewProxy) {
         proxy.scrollTo("timeline", anchor: .top)
         Task { @MainActor in
