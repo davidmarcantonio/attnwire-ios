@@ -51,6 +51,9 @@ final class StoryLayoutTests: XCTestCase {
         let fold = app.buttons["timeline-fold"]
         for _ in 0..<30 where !fold.isHittable { app.swipeUp() }
         fold.tap()
+        sleep(2)
+        shot(app, "DEBUG-fold-all")
+        print("DEBUGTREE\n" + app.debugDescription)
         XCTAssertTrue(toggle.waitForHittable(timeout: 5), "Folding should scroll the heading back into view")
         XCTAssertEqual(toggle.value as? String, "Collapsed")
     }
