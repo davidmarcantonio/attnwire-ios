@@ -75,7 +75,11 @@ struct TimelineSection: View {
             // Go to the heading first, then fold. Folding first leaves the page past the end of the shorter content,
             // and with lazy tweet rows below, the stack can't find its way back (a blank screen).
             onFold()
-            set(expanded: false)
+            Task { @MainActor in
+                // Let the scroll land before the list shrinks under it.
+                try? await Task.sleep(for: .milliseconds(50))
+                set(expanded: false)
+            }
         } label: {
             Label("Fold Timeline", systemImage: "chevron.up")
                 .font(.subheadline.weight(.semibold))
