@@ -3,6 +3,7 @@ import SwiftData
 import HuggingNewsKit
 import SwiftUI
 import UIKit
+import TipKit
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -194,6 +195,10 @@ struct StoryPageSection: View {
         } footer: {
             Text("Sets how timelines and tweets start. Collapse When Long folds timelines with more than \(PreferencesValues.TimelineDisplay.automaticLimit) versions. Key Tweets shows the tweets HuggingNews picks for each story, with Show All below them. Tapping a section's heading opens or folds it for that story only.")
         }
+        // Changing any story page setting is what the Set Up the Story Page tip asks for.
+        .onChange(of: prefs.values.storySections) { AppTips.StoryPageSettings().invalidate(reason: .actionPerformed) }
+        .onChange(of: prefs.values.timelineDisplay) { AppTips.StoryPageSettings().invalidate(reason: .actionPerformed) }
+        .onChange(of: prefs.values.tweetsDisplay) { AppTips.StoryPageSettings().invalidate(reason: .actionPerformed) }
     }
 }
 

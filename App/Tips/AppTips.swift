@@ -44,7 +44,7 @@ enum AppTips {
     struct FavoriteTopics: Tip {
         @Parameter static var hasFavorites: Bool = false
         var title: Text { Text("Pin the topics you follow") }
-        var message: Text? { Text("Add favorite topics in Settings > Feed. They become one-tap shortcuts at the top of the feed.") }
+        var message: Text? { Text("Add favorite topics in Settings > Feed. You get a one-tap shortcut to each one.") }
         var image: Image? { Image(systemName: "pin") }
         var rules: [Rule] {
             #Rule(Self.$hasFavorites) { $0 == false }
