@@ -129,10 +129,10 @@ final class StoryLayoutTests: XCTestCase {
     }
 
     /// A 660-tweet story: Show All brings the first 100, and the rest arrive one page per tap, never on their own.
-    @MainActor func testBigStoryPagesOnTap() throws { try bigStory([], "light") }
-    @MainActor func testBigStoryPagesOnTapDark() throws { try bigStory(["-UITestDarkMode"], "dark") }
+    @MainActor func testBigStoryPagesOnTap() throws { try bigStory([], "light", toTheEnd: true) }
+    @MainActor func testBigStoryScreenshotDark() throws { try bigStory(["-UITestDarkMode"], "dark", toTheEnd: false) }
 
-    @MainActor private func bigStory(_ args: [String], _ mode: String) throws {
+    @MainActor private func bigStory(_ args: [String], _ mode: String, toTheEnd: Bool) throws {
         let app = launch(["-UITestTweetsFirst", "-UITestBigStory"] + args)
         openStory(app)
         let showAll = app.buttons["tweets-show-all"]
@@ -151,19 +151,27 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertEqual(progress.label, "100 of 660 shown")
         sleep(1)
         shot(app, "\(mode)-big-1-show-more")
+        guard toTheEnd else { return }
 
-        more.tap()
-        XCTAssertTrue(progress.waitForLabel("200 of 660 shown", timeout: 5))
-        for _ in 0..<60 where !more.isHittable { app.swipeUp() }
+        // New cards land above the button and push it off screen, so scroll back down to it after each page.
+        func nextPage() {
+            more.tap()
+            sleep(1)
+            for _ in 0..<60 where !(more.isHittable && progress.exists) { app.swipeUp() }
+        }
+        nextPage()
+        XCTAssertEqual(progress.label, "200 of 660 shown")
         XCTAssertEqual(more.label, "Show 100 More")
-        for _ in 0..<4 { more.tap(); for _ in 0..<60 where !more.isHittable { app.swipeUp() } }
-        XCTAssertTrue(progress.waitForLabel("600 of 660 shown", timeout: 5))
+        for _ in 0..<4 { nextPage() }
+        XCTAssertEqual(progress.label, "600 of 660 shown")
         XCTAssertEqual(more.label, "Show Last 60")
         sleep(1)
         shot(app, "\(mode)-big-2-show-last")
         more.tap()
-        let end = app.buttons["tweets-load-more"]
-        XCTAssertTrue(end.waitForNonExistence(timeout: 5), "The button should go once every tweet is in")
+        sleep(1)
+        for _ in 0..<30 { app.swipeUp() }
+        XCTAssertFalse(more.exists, "The button should go once every tweet is in")
+        XCTAssertFalse(progress.exists)
     }
 
     /// Before and after screens for review: All Tweets (the 1.1 behaviour), Key Tweets, folded, and Settings.
@@ -285,12 +293,6 @@ final class StoryLayoutTests: XCTestCase {
 }
 
 private extension XCUIElement {
-    func waitForLabel(_ label: String, timeout: TimeInterval) -> Bool {
-        let end = Date().addingTimeInterval(timeout)
-        while Date() < end { if exists, self.label == label { return true }; Thread.sleep(forTimeInterval: 0.2) }
-        return false
-    }
-
     func waitForHittable(timeout: TimeInterval) -> Bool {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end { if isHittable { return true }; Thread.sleep(forTimeInterval: 0.2) }
