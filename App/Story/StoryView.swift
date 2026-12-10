@@ -19,6 +19,9 @@ struct StoryView: View {
     @State private var restoredPosition = false
     /// Paragraphs, the timeline and tweets now on screen, so a fold or resize keeps the reader's place.
     @State private var onScreen: Set<String> = []
+    /// Lets Show All put the page back where it was; `offsetY` follows the reader's scrolling.
+    @State private var position = ScrollPosition()
+    @State private var offsetY: CGFloat = 0
     @Namespace private var rotorSpace
 
     init(slug: String, summary: StorySummary? = nil) {
@@ -123,6 +126,8 @@ struct StoryView: View {
             .padding(.horizontal)
             .padding(.bottom, 80)
         }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in offsetY = y }
         .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.3) { visibleAnchors = Set($0) }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .themedBackground()
@@ -242,7 +247,22 @@ struct StoryView: View {
 
     private func tweetsSection(_ model: StoryModel, _ proxy: ScrollViewProxy) -> some View {
         TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen,
-                      onDisplayChange: { scrollToSection("tweets", proxy) })
+                      onDisplayChange: { display in
+                          // Show All opens the list where the reader is, like a disclosure: the page stays put and
+                          // the tweets continue below. Shorter displays bring the heading back instead.
+                          if display == .all { holdOffset() } else { scrollToSection("tweets", proxy) }
+                      })
+    }
+
+    /// Keeps the page at its current offset while the content under it changes. Left alone, the lazy stack holds on
+    /// to a row on screen (the Timeline below), which lands hundreds of tweets further down.
+    private func holdOffset() {
+        let y = offsetY
+        position.scrollTo(y: y)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            position.scrollTo(y: y)
+        }
     }
 
     /// Brings a section heading to the top after the section changes length. Called inside the change's animation,
