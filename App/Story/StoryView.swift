@@ -108,24 +108,10 @@ struct StoryView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 header.id("summary")
                 if let model {
-<<<<<<< HEAD
                     if model.showsTimeline || !model.tweets.isEmpty {
                         TipView(AppTips.FoldSections())
                         TipView(AppTips.StoryPageSettings())
                     }
-                    ForEach(prefs.values.storySections, id: \.self) { section in
-                        switch section {
-                        case .timeline:
-                            if model.showsTimeline {
-                                TimelineSection(chain: model.chain, isCurrent: model.isCurrent, rotorSpace: rotorSpace,
-                                                onFold: { scrollToTimeline(proxy) })
-                                    .id("timeline")
-                                    .reportsVisibility("timeline", into: $onScreen)
-                            }
-                        case .tweets:
-                            TweetsSection(model: model, rotorSpace: rotorSpace, onScreen: $onScreen)
-                        }
-=======
                     // Spelled out rather than a ForEach over the order, so TweetsSection's rows sit directly in the
                     // lazy stack next to the timeline.
                     if prefs.values.storySections.first == .tweets {
@@ -134,7 +120,6 @@ struct StoryView: View {
                     } else {
                         timelineSection(model, proxy)
                         tweetsSection(model, proxy)
->>>>>>> 5f890ab0c7b5610e0868fa0b24ea6789acce8317
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
