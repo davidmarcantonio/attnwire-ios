@@ -72,9 +72,10 @@ struct TimelineSection: View {
 
     private var foldButton: some View {
         Button {
-            // One transaction: the scroll back to the heading lands with the fold, so the page never sits past the
-            // end of the now-shorter content (a blank screen with lazy rows below).
-            set(expanded: false, then: onFold)
+            // Go to the heading first, then fold. Folding first leaves the page past the end of the shorter content,
+            // and with lazy tweet rows below, the stack can't find its way back (a blank screen).
+            onFold()
+            set(expanded: false)
         } label: {
             Label("Fold Timeline", systemImage: "chevron.up")
                 .font(.subheadline.weight(.semibold))
@@ -116,8 +117,8 @@ struct TimelineSection: View {
 
     private func toggle() { set(expanded: !expanded) }
 
-    private func set(expanded: Bool, then follow: @escaping () -> Void = {}) {
-        let change = { prefs.values.setTimeline(story: storyKey, expanded: expanded); follow() }
+    private func set(expanded: Bool) {
+        let change = { prefs.values.setTimeline(story: storyKey, expanded: expanded) }
         if reduceMotion { change() } else { withAnimation(.snappy, change) }
     }
 
