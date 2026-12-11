@@ -8,7 +8,8 @@ struct JumpButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button("Next", systemImage: "chevron.down") { jump() }
+        // An arrow, not a chevron: down chevrons on this page mean "this section is open".
+        Button("Next", systemImage: "arrow.down") { jump() }
             .labelStyle(.iconOnly)
             .font(.title3.weight(.semibold))
             .frame(width: 44, height: 44)
@@ -20,9 +21,10 @@ struct JumpButton: View {
             .disabled(next == nil)
     }
 
-    /// Shown only once the Timeline or a tweet is on screen, so it never floats over the summary text.
+    /// Shown only once the Timeline or a tweet is on screen, so it never floats over the summary text,
+    /// and only while there's somewhere further down to go, so it never sits there disabled at the end.
     static func shows(visible: Set<String>, in targets: [String]) -> Bool {
-        targets.contains(where: visible.contains)
+        targets.contains(where: visible.contains) && next(after: visible, in: targets) != nil
     }
 
     /// The target after the topmost visible one; the first target if none is visible yet.
