@@ -6,12 +6,16 @@ struct JumpButton: View {
     let visible: Set<String>
     let proxy: ScrollViewProxy
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Bumped on each tap, so the chevron nudges down in the direction the page moves.
+    @State private var taps = 0
 
     var body: some View {
         // An arrow, not a chevron: down chevrons on this page mean "this section is open".
         Button("Next", systemImage: "arrow.down") { jump() }
             .labelStyle(.iconOnly)
             .font(.title3.weight(.semibold))
+            .symbolEffect(.bounce.down, value: taps)
+            .symbolEffectsRemoved(reduceMotion)
             .frame(width: 44, height: 44)
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
@@ -38,6 +42,7 @@ struct JumpButton: View {
 
     private func jump() {
         guard let next else { return }
+        taps += 1
         if reduceMotion { proxy.scrollTo(next, anchor: .top) }
         else { withAnimation(.snappy) { proxy.scrollTo(next, anchor: .top) } }
     }

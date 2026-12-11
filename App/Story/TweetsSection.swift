@@ -1,5 +1,6 @@
 import HuggingNewsKit
 import SwiftUI
+import TipKit
 
 /// The tweets behind a story. Sits where comments would, so real comments could replace it later.
 ///
@@ -215,6 +216,7 @@ struct TweetsSection: View {
 
     /// Folds an open section, or opens a folded one the way the Tweets setting starts (Key Tweets if that's Collapsed).
     private func toggle() {
+        AppTips.FoldSections().invalidate(reason: .actionPerformed)
         if display == .collapsed {
             let start = prefs.values.tweetsDisplay
             set(start == .collapsed ? .keyTweets : start)

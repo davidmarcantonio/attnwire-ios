@@ -1,6 +1,7 @@
 import HuggingNewsKit
 import SwiftData
 import SwiftUI
+import TipKit
 
 /// Swipe / accessibility actions shared by every story list.
 struct StoryActions: ViewModifier {
@@ -34,10 +35,10 @@ struct StoryActions: ViewModifier {
     @ViewBuilder private func button(for action: PreferencesValues.SwipeAction) -> some View {
         switch action {
         case .save:
-            Button(isSaved ? "Unsave" : "Save", systemImage: isSaved ? "bookmark.slash" : "bookmark") { toggleSave() }
+            Button(isSaved ? "Unsave" : "Save", systemImage: isSaved ? "bookmark.slash" : "bookmark") { swiped(); toggleSave() }
                 .tint(prefs.values.accent.color)
         case .markRead:
-            Button("Read", systemImage: "checkmark.circle") { ReadStore.markRead(story.slug, in: context) }
+            Button("Read", systemImage: "checkmark.circle") { swiped(); ReadStore.markRead(story.slug, in: context) }
                 .tint(.gray)
         case .share:
             ShareLink(item: story.webURL)
@@ -45,6 +46,9 @@ struct StoryActions: ViewModifier {
             EmptyView()
         }
     }
+
+    /// Someone who swipes has found the gesture; the feed's swipe tip can go.
+    private func swiped() { AppTips.SwipeActions().invalidate(reason: .actionPerformed) }
 
     private func toggleSave() {
         if isSaved { SavedStoryStore.remove(story.slug, in: context) }

@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import CoreData
 import SwiftData
+import TipKit
 
 @main
 struct AttnwireApp: App {
@@ -10,6 +11,8 @@ struct AttnwireApp: App {
             // `-UITestBigStory` is a keyed reader on a 660-tweet story, so paging past the first 100 works.
             ? .preview(key: ProcessInfo.processInfo.arguments.contains("-UITestBigStory") ? "uitest" : nil) : .live()
     @Environment(\.scenePhase) private var scenePhase
+
+    init() { AppTips.configure() }
 
     var body: some Scene {
         WindowGroup {
