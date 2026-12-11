@@ -159,6 +159,9 @@ final class StoryLayoutTests: XCTestCase {
         let showAll = app.buttons["tweets-show-all"]
         for _ in 0..<12 where !showAll.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(showAll.label.contains("660"), "Show All should count every tweet: \(showAll.label)")
+        sleep(1)
+        // Key Tweets end: Show All, then the Timeline heading and the Next arrow (only open sections get a down chevron).
+        shot(app, "\(mode)-big-0-show-all")
         showAll.tap()
 
         let more = app.buttons["tweets-load-more"]

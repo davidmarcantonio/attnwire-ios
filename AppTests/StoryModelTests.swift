@@ -219,7 +219,13 @@ struct JumpButtonTests {
         #expect(!JumpButton.shows(visible: [], in: targets))
         #expect(!JumpButton.shows(visible: ["summary"], in: targets))
         #expect(JumpButton.shows(visible: ["summary", "timeline"], in: targets))
-        #expect(JumpButton.shows(visible: ["t2"], in: targets))
+        #expect(JumpButton.shows(visible: ["t1"], in: targets))
+    }
+
+    @Test func hiddenAtTheLastTweet() {
+        let targets = ["timeline", "t1", "t2"]
+        #expect(JumpButton.shows(visible: ["t1", "t2"], in: targets))
+        #expect(!JumpButton.shows(visible: ["t2"], in: targets))
     }
 }
 

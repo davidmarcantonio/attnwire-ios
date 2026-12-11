@@ -93,7 +93,8 @@ struct TweetsSection: View {
 
     private var showAllButton: some View {
         Button { set(.all) } label: {
-            Label("Show All \(model.allTweetCount) Tweets", systemImage: "chevron.down")
+            // No chevron: a down chevron is how the section headings say "open", and this list isn't open yet.
+            Text("Show All \(model.allTweetCount) Tweets")
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 36)
         }
@@ -181,8 +182,7 @@ struct TweetsSection: View {
                 Button { Task { await model.loadMoreTweets() } } label: {
                     ZStack {
                         // Both labels stay laid out so the button keeps its size while a page loads.
-                        Label(Self.moreTitle(next: model.nextTweetPageSize, remaining: model.tweetsRemaining),
-                              systemImage: "chevron.down")
+                        Text(Self.moreTitle(next: model.nextTweetPageSize, remaining: model.tweetsRemaining))
                             .opacity(model.isLoadingTweets ? 0 : 1)
                         ProgressView().opacity(model.isLoadingTweets ? 1 : 0)
                     }
