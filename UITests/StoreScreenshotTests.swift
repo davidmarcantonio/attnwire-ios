@@ -14,6 +14,10 @@ final class StoreScreenshotTests: XCTestCase {
         app.launchArguments += ["-UITestStubAPI"]
         app.launch()
         XCTAssertTrue(app.navigationBars["Feed"].waitForExistence(timeout: 15))
+        // XCUITest can't rotate an unfolded iPhone Duo, and app.frame claims portrait even in landscape. The window's
+        // frame is right: stop here rather than shoot sideways. Turn the simulator by hand.
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.height, window.width, "Rotate the simulator to portrait before shooting")
         settle()
         let storyOnly = ProcessInfo.processInfo.environment["ATTN_STORE_STORY_ONLY"] == "1"
         if !storyOnly { shot("01-feed") }
@@ -26,8 +30,10 @@ final class StoreScreenshotTests: XCTestCase {
         settle()
         shot("03-story")
         if storyOnly { return }
-        // Scrolling down shrinks the iPhone's tab bar to the current tab; scroll back up to bring the others back.
-        for _ in 0..<5 where !app.buttons["TL;DR"].firstMatch.exists { app.swipeDown(); Thread.sleep(forTimeInterval: 1) }
+        // Scrolling down shrank the iPhone's tab bar to the current tab. Relaunch to get the others back.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["TL;DR"].firstMatch.waitForExistence(timeout: 15))
 
         app.buttons["TL;DR"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quillon AI countersues'")).firstMatch
@@ -51,6 +57,7 @@ final class StoreScreenshotTests: XCTestCase {
         settle()
         shot("06-search")
 
+        if ProcessInfo.processInfo.environment["ATTN_STORE_NO_WIDGET"] == "1" { return }
         // The TL;DR tab above shared its bullets with the widget; put the large TL;DR widget on the Home Screen.
         addTLDRWidget()
         shot("02-widget")
@@ -142,9 +149,12 @@ final class StoreScreenshotTests: XCTestCase {
             XCTAssertTrue(heading.waitForExistence(timeout: 5) && heading.isHittable)
             return
         }
-        let height = app.frame.height
+        // Measure and drag in the window, not the app: on an unfolded iPhone Duo the app's coordinates don't turn with
+        // the screen, so a drag up can land as a drag down.
+        let window = app.windows.firstMatch
+        let height = window.frame.height
         let target: CGFloat = 0.125
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
         var lastY = CGFloat.infinity
         for _ in 0..<30 {
             var step: CGFloat = 0.25
@@ -154,7 +164,7 @@ final class StoreScreenshotTests: XCTestCase {
                 lastY = y
                 step = min(step, y - target)
             }
-            from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75 - step)),
+            from.press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75 - step)),
                        withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(heading.isHittable, "The Tweets heading should be on screen")

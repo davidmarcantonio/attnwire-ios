@@ -6,7 +6,9 @@
 # ONLY="APP_IPHONE_DUO" (space-separated display types) runs just those passes. The iPhone Duo pass
 # (APP_IPHONE_DUO, 1398x2034 folded or 2007x2853 unfolded) runs when DUO=1 or ONLY names it; it uses
 # the iPhone Duo runtime (DUO_RUNTIME=) and shoots whichever screen is lit. To shoot a given fold
-# state, pass DUO_UDID= a booted Duo simulator already set to it; that one is reused, not deleted.
+# state, pass DUO_UDID= a booted Duo simulator already set to it, in portrait; it is reused, not deleted.
+# The saved image of an unfolded Duo can come out upside down, depending on which way it was turned; DUO_FLIP=1
+# rotates the Duo shots 180 degrees.
 # STORY_ONLY=1 shoots just the Story screen (03-story.jpg) on each pass. Don't feed that folder to
 # `asc-listing screenshots`, which replaces whole sets.
 set -o pipefail
@@ -26,7 +28,9 @@ mkdir -p "$OUT"
 DD=$(mktemp -d "${DD_ROOT:-/tmp}/attn-store-dd-XXXX")  # DD_ROOT= puts build data on another disk
 
 run() { # <display-type> <device-type> [runtime] [existing-udid]
-  local dtype=$1 udid=${4:-} res
+  local dtype=$1 udid=${4:-} res want=6 nowidget=0
+  [ "$dtype" = APP_IPHONE_DUO ] && want=5 nowidget=1  # the Duo set has no Home Screen widget shot
+  [ "${STORY_ONLY:-}" = 1 ] && want=1
   case " $ONLY " in *" $dtype "*) ;; *) return 0;; esac
   rm -rf "$OUT/$dtype"
   if [ -z "$udid" ]; then
@@ -39,19 +43,22 @@ run() { # <display-type> <device-type> [runtime] [existing-udid]
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
   res="$DD/$dtype.xcresult"
   # xcodebuild forwards TEST_RUNNER_* from its environment (not from build-setting arguments) to the test runner.
-  (cd "$REPO" && TEST_RUNNER_ATTN_STORE_SHOTS=1 TEST_RUNNER_ATTN_STORE_STORY_ONLY=${STORY_ONLY:-0} xcodebuild test -project Attnwire.xcodeproj -scheme Attnwire -derivedDataPath "$DD/build" \
-    -destination "platform=iOS Simulator,id=$udid" -only-testing:UITests/StoreScreenshotTests \
+  (cd "$REPO" && TEST_RUNNER_ATTN_STORE_SHOTS=1 TEST_RUNNER_ATTN_STORE_STORY_ONLY=${STORY_ONLY:-0} \
+    TEST_RUNNER_ATTN_STORE_NO_WIDGET=$nowidget xcodebuild test -project Attnwire.xcodeproj -scheme Attnwire -derivedDataPath "$DD/build" \
+    -destination "platform=iOS Simulator,id=$udid" -only-testing:UITests/StoreScreenshotTests -collect-test-diagnostics never \
     -resultBundlePath "$res" > "$DD/$dtype.log" 2>&1) || { echo "$dtype: TEST FAILED, log $DD/$dtype.log"; return 1; }
   mkdir -p "$DD/raw-$dtype" "$OUT/$dtype"
   xcrun xcresulttool export attachments --path "$res" --output-path "$DD/raw-$dtype" >/dev/null
-  WANT_COUNT=$([ "${STORY_ONLY:-}" = 1 ] && echo 1 || echo 6) python3 - "$DD/raw-$dtype" "$OUT/$dtype" <<'PY'
+  WANT_COUNT=$want python3 - "$DD/raw-$dtype" "$OUT/$dtype" <<'PY'
 import json,os,subprocess,sys
 src,dst=sys.argv[1:]
 for t in json.load(open(os.path.join(src,'manifest.json'))):
   for a in t.get('attachments',[]):
     name=a.get('suggestedHumanReadableName','x').split('_')[0]
     out=os.path.join(dst,name+'.jpg')
-    subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','95',os.path.join(src,a['exportedFileName']),'--out',out],check=True,capture_output=True)
+    subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','95',os.path.join(src,a['exportedFileName']),'--out',out]
+                   +(['-r','180'] if os.environ.get('DUO_FLIP')=='1' and os.path.basename(dst)=='APP_IPHONE_DUO' else []),
+                   check=True,capture_output=True)
     w,h=subprocess.run(['sips','-g','pixelWidth','-g','pixelHeight',out],capture_output=True,text=True).stdout.split()[-3::2]
     want={'APP_IPHONE_67':[('1320','2868')],'APP_IPAD_PRO_3GEN_129':[('2064','2752')],
           'APP_IPHONE_DUO':[('1398','2034'),('2007','2853')]}.get(os.path.basename(dst))
