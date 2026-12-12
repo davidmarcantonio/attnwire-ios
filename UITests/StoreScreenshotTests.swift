@@ -15,14 +15,19 @@ final class StoreScreenshotTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.navigationBars["Feed"].waitForExistence(timeout: 15))
         settle()
-        shot("01-feed")
+        let storyOnly = ProcessInfo.processInfo.environment["ATTN_STORE_STORY_ONLY"] == "1"
+        if !storyOnly { shot("01-feed") }
 
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brightwell'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(app.buttons["timeline-toggle"].waitForExistence(timeout: 10))
+        bringKeyTweetsUp(app)
         settle()
         shot("03-story")
+        if storyOnly { return }
+        // Scrolling down shrinks the iPhone's tab bar to the current tab; scroll back up to bring the others back.
+        for _ in 0..<5 where !app.buttons["TL;DR"].firstMatch.exists { app.swipeDown(); Thread.sleep(forTimeInterval: 1) }
 
         app.buttons["TL;DR"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quillon AI countersues'")).firstMatch
@@ -126,6 +131,34 @@ final class StoreScreenshotTests: XCTestCase {
             if remove.waitForExistence(timeout: 3) { remove.tap() }
             Thread.sleep(forTimeInterval: 1)
         }
+    }
+
+    /// Scrolls the story until the Tweets heading sits just under the navigation bar, so the key tweets fill the
+    /// frame. The iPad fits the summary, timeline and key tweets without scrolling, so its page stays at the top.
+    /// Drags end in a hold: a flick would coast past the heading.
+    @MainActor private func bringKeyTweetsUp(_ app: XCUIApplication) {
+        let heading = app.buttons["tweets-toggle"]
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(heading.waitForExistence(timeout: 5) && heading.isHittable)
+            return
+        }
+        let height = app.frame.height
+        let target: CGFloat = 0.125
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        var lastY = CGFloat.infinity
+        for _ in 0..<30 {
+            var step: CGFloat = 0.25
+            if heading.exists {
+                let y = heading.frame.minY / height
+                if y - target < 0.02 || abs(lastY - y) < 0.002 { break }
+                lastY = y
+                step = min(step, y - target)
+            }
+            from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75 - step)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(heading.isHittable, "The Tweets heading should be on screen")
+        XCTAssertTrue(app.buttons["tweets-show-all"].exists, "The story should open on its key tweets")
     }
 
     /// Let scroll-edge effects and image loads finish so the frame is clean.
