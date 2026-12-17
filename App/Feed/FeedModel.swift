@@ -18,6 +18,10 @@ import Observation
     @ObservationIgnored private let mutedTags: () -> [String]
     @ObservationIgnored private var nextCursor: String?
     @ObservationIgnored private var hasMore = false
+    /// The tags `dayGroups` was loaded for.
+    @ObservationIgnored private var loadedTags: [String]?
+    /// Counts refreshes, so an answer that a newer refresh has overtaken is dropped.
+    @ObservationIgnored private var generation = 0
 
     init(api: APIClient, hasKey: @escaping () -> Bool, mutedTags: @escaping () -> [String]) {
         self.api = api
@@ -36,35 +40,53 @@ import Observation
         }
     }
 
+    /// Loads the newest days. Earlier days already loaded for the same topics stay, so coming back to the app
+    /// doesn't cut the list short under the reader.
     func refresh() async {
+        generation += 1
+        let current = generation, tags = tags
         isLoading = true
-        defer { isLoading = false }
+        defer { if current == generation { isLoading = false } }
         do {
             let result = try await api.cachedFeed(tags: tags, before: nil)
-            dayGroups = result.value.dayGroups
+            guard current == generation else { return }
+            let earlier = loadedTags == tags ? earlierDays(than: result.value.dayGroups) : []
+            dayGroups = result.value.dayGroups + earlier
+            loadedTags = tags
             isOffline = result.isStale
             lastUpdated = result.fetchedAt
             error = nil
-            apply(result.value)
-        } catch let e as APIError {
-            error = e
-            isOffline = (e == .offline || e == .timeout)
-            updateFooter()
+            // With earlier days kept, paging carries on from the last of them.
+            if earlier.isEmpty { apply(result.value) } else { updateFooter() }
         } catch {
-            self.error = .offline
+            guard current == generation else { return }
+            let e = error as? APIError
+            self.error = e ?? .offline
+            if let e { isOffline = (e == .offline || e == .timeout) }
+            updateFooter()
         }
+    }
+
+    /// Loaded days older than a fresh first page. None if the two no longer overlap: that would hide a gap.
+    private func earlierDays(than fresh: [DayGroup]) -> [DayGroup] {
+        let keys = Set(fresh.map(\.dayKey))
+        guard let oldest = keys.min(), dayGroups.contains(where: { keys.contains($0.dayKey) }) else { return [] }
+        return dayGroups.filter { $0.dayKey < oldest }
     }
 
     func loadMore() async {
         guard hasKey(), hasMore, let cursor = nextCursor, footer != .loadingMore else { return }
+        let current = generation
         footer = .loadingMore
         do {
             let page = try await api.feed(tags: tags, before: cursor)
+            // A refresh since then has set the footer and may be showing another topic.
+            guard current == generation else { return }
             let known = Set(dayGroups.map(\.dayKey))
             dayGroups += page.dayGroups.filter { !known.contains($0.dayKey) }
             apply(page)
         } catch {
-            updateFooter()
+            if current == generation { updateFooter() }
         }
     }
 
