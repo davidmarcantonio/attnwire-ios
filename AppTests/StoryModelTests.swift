@@ -1,5 +1,6 @@
 import Foundation
 import HuggingNewsKit
+import os
 import SwiftData
 import Testing
 @testable import Attnwire
@@ -190,6 +191,59 @@ struct StoryModelTests {
         await m.load()
         #expect(m.state == .offline)
         #expect(m.story == nil)
+    }
+
+    /// A 660-tweet story served 100 at a time, as the API does. `failing` turns the tweets route off.
+    private func bigStory(failing: @escaping @Sendable () -> Bool = { false }) throws -> StoryModel {
+        let story = try fixtureData("story"), chain = try fixtureData("chain"), tweets = try fixtureData("tweets")
+        let t = ClosureTransport { url in
+            if url.path().hasSuffix("/chain") { return chain }
+            guard url.path().hasSuffix("/tweets") else { return story }
+            if failing() { throw URLError(.notConnectedToInternet) }
+            return FixtureTransport.pageTweets(tweets, offset: Int(url.queryValue("offset") ?? "") ?? 0, limit: 100, total: 660)
+        }
+        return StoryModel(slug: Self.slug, api: APIClient(transport: t, keyProvider: { "k" }), hasKey: { true }, savedSnapshot: { nil })
+    }
+
+    /// Coming back from a story opened on top of this one loads again; the pages the reader asked for must stay.
+    @Test func loadingAgainKeepsThePagesAlreadyShown() async throws {
+        let m = try bigStory()
+        await m.load()
+        await m.loadMoreTweets()
+        await m.loadMoreTweets()
+        #expect(m.tweets.count == 300)
+        await m.load()
+        #expect(m.tweets.count == 300)
+        #expect(Set(m.tweets.map(\.id)).count == 300)
+        #expect(m.tweets.first?.id == "big-0")
+        #expect(m.tweets.last?.id == "big-299")
+        await m.loadMoreTweets()
+        #expect(m.tweets.count == 400)
+    }
+
+    @Test func failedReloadKeepsTheTweetsOnScreen() async throws {
+        let offline = OSAllocatedUnfairLock(initialState: false)
+        let m = try bigStory(failing: { offline.withLock { $0 } })
+        await m.load()
+        #expect(m.tweets.count == 100)
+        offline.withLock { $0 = true }
+        await m.load()
+        #expect(m.tweets.count == 100)
+        #expect(m.allTweetCount == 660)
+    }
+
+    /// A saved copy holds only the key tweets, so the page can't offer to show "all 17".
+    @Test func offlineCopyCountsOnlyTheTweetsItHas() async throws {
+        let t = RouteTransport([
+            "/stories/\(Self.slug)": .error(URLError(.notConnectedToInternet)),
+            "/chain": .error(URLError(.notConnectedToInternet)),
+            "/tweets": .error(URLError(.notConnectedToInternet)),
+        ])
+        let m = model(t, snapshot: try fixtureData("story"), cache: tempCache())
+        await m.load()
+        #expect(m.story?.summary.tweetCount == 17)
+        #expect(m.tweets.count == 4)
+        #expect(m.allTweetCount == 4)
     }
 
     @Test func snapshotEncodesForSaving() async throws {
