@@ -402,17 +402,31 @@ private struct AttentionStrip: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { meter; Spacer(minLength: 8); tickers }
-            VStack(alignment: .leading, spacing: 8) { meter; tickers }
+            HStack(spacing: 10) { meter(.row); Spacer(minLength: 8); tickers(.row) }
+            VStack(alignment: .leading, spacing: 8) { meter(.row); tickers(.row) }
+            // The largest text sizes on iPhone: everything under everything else, so nothing runs off the page.
+            VStack(alignment: .leading, spacing: 8) { meter(.column); tickers(.column) }
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Color.meterOff.opacity(0.45), in: .rect(cornerRadius: 12, style: .continuous))
     }
 
-    private var meter: some View {
-        HStack(spacing: 10) {
+    private enum Arrangement {
+        case row, column
+        func layout(spacing: CGFloat) -> AnyLayout {
+            self == .row ? AnyLayout(HStackLayout(spacing: spacing))
+                         : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+        }
+    }
+
+    private func meter(_ arrangement: Arrangement) -> some View {
+        let layout = arrangement.layout(spacing: 10)
+        return layout {
             AttentionMeter(tweets: story.tweetCount, axis: .horizontal, cellLength: 12, cellThickness: 12)
+                // Decoration: seven cells at the two largest sizes are wider than a small iPhone's page.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             Text("^[\(story.tweetCount) tweet](inflect: true)")
                 .font(.subheadline.weight(.semibold))
                 .fixedSize() // short labels never truncate; the one-row (iPad) layout otherwise clips them
@@ -420,9 +434,10 @@ private struct AttentionStrip: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var tickers: some View {
+    @ViewBuilder private func tickers(_ arrangement: Arrangement) -> some View {
         if showTickers, !story.tickers.isEmpty {
-            HStack(spacing: 6) {
+            let layout = arrangement.layout(spacing: 6)
+            layout {
                 ForEach(story.tickers.prefix(3), id: \.ticker) { ticker in
                     Text(ticker.ticker)
                         .font(.caption.weight(.semibold))
