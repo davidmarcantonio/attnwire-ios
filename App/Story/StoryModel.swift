@@ -13,6 +13,8 @@ import SwiftData
     private(set) var tweetTotal = 0
     private(set) var state: State = .loading
     private(set) var isLoadingTweets = false
+    /// The timeline and tweets have arrived (or failed), so what's on the page below the summary is settled.
+    private(set) var extrasLoaded = false
     /// True while `tweets` holds only the story's own picks, because the full list couldn't load.
     private(set) var hasOnlyKeyTweets = false
 
@@ -91,6 +93,7 @@ import SwiftData
                     showOnlyKeyTweets(of: saved)
                 }
                 state = .offline
+                extrasLoaded = true
                 return
             default:
                 state = story == nil ? .failed : .loaded
@@ -104,6 +107,7 @@ import SwiftData
         // Timeline and tweets are extras: a failure here never hides the story.
         if let c = try? await api.chain(slug) { chain = c.stories }
         await loadFirstTweets()
+        extrasLoaded = true
     }
 
     /// Loads the first page. On a reload the further pages the reader asked for stay below it.

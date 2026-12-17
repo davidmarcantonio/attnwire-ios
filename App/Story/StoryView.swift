@@ -18,6 +18,8 @@ struct StoryView: View {
     @State private var model: StoryModel?
     @State private var visibleAnchors: Set<String> = []
     @State private var restoredPosition = false
+    /// The reader has scrolled since the page opened, so a late restore must leave them alone.
+    @State private var readerScrolled = false
     /// Paragraphs, the timeline and tweets now on screen, so a fold or resize keeps the reader's place.
     @State private var onScreen: Set<String> = []
     /// Lets Show All put the page back where it was; `offsetY` follows the reader's scrolling.
@@ -61,7 +63,7 @@ struct StoryView: View {
                     }
                     .animation(reduceMotion ? nil : .snappy, value: showsJump)
                 }
-                .task(id: model?.story?.summary.slug) { restorePosition(proxy) }
+                .task(id: restoreStage) { await restorePosition(proxy) }
         }
         .navigationTitle(current?.primaryRoutingTopic.map(KnownTags.name) ?? "Story")
         .navigationBarTitleDisplayMode(.inline)
@@ -141,6 +143,7 @@ struct StoryView: View {
         .onScrollGeometryChange(for: Bool.self, of: {
             $0.visibleRect.maxY >= $0.contentSize.height + $0.contentInsets.bottom - 1
         }) { _, end in atEnd = end }
+        .onScrollPhaseChange { _, phase in if phase == .interacting { readerScrolled = true } }
         .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.3) { visibleAnchors = Set($0) }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .themedBackground()
@@ -295,6 +298,8 @@ struct StoryView: View {
 
     private func savePosition() {
         guard let model, model.story != nil else { return }
+        // Left before the saved place could be restored: keep it rather than saving the top of the page over it.
+        if !restoredPosition, !readerScrolled, savedAnchor != nil { return }
         // Paragraph-level when we have it, so reopening (or a fold) lands on the same paragraph.
         let top = readingOrder.first { onScreen.contains($0) }
             ?? (["summary"] + jumpTargets(model)).first { visibleAnchors.contains($0) } ?? "summary"
@@ -302,12 +307,30 @@ struct StoryView: View {
         ReadingPositionStore.save(slug: slug, section: section, anchorID: top, in: context)
     }
 
-    private func restorePosition(_ proxy: ScrollViewProxy) {
-        guard !restoredPosition, model?.story != nil,
-              let position = ReadingPositionStore.load(slug, in: context),
-              let anchor = position.anchorID, anchor != "summary" else { return }
+    /// Where the reader left this story, unless that was the top.
+    private var savedAnchor: String? {
+        guard let anchor = ReadingPositionStore.load(slug, in: context)?.anchorID, anchor != "summary" else { return nil }
+        return anchor
+    }
+
+    /// Restoring is tried when the story text arrives and again when the timeline and tweets have.
+    private enum RestoreStage { case waiting, story, extras }
+    private var restoreStage: RestoreStage {
+        guard let model, model.story != nil else { return .waiting }
+        return model.extrasLoaded ? .extras : .story
+    }
+
+    /// Puts the reader back where they left off. A paragraph can be restored as soon as the text is in. A timeline or
+    /// tweet has to wait: until everything above it has loaded it isn't there yet, or isn't where it will end up.
+    private func restorePosition(_ proxy: ScrollViewProxy) async {
+        guard !restoredPosition, !readerScrolled, let anchor = savedAnchor else { return }
+        let paragraphs = SummaryText.paragraphs(model?.story?.body ?? "").indices.map(SummaryText.anchorID)
+        guard restoreStage == .extras || (restoreStage == .story && paragraphs.contains(anchor)) else { return }
         restoredPosition = true
         proxy.scrollTo(anchor, anchor: .top)
+        // Lazy rows above a far-off tweet are measured on the way there, so settle once more.
+        try? await Task.sleep(for: .milliseconds(350))
+        if !readerScrolled { proxy.scrollTo(anchor, anchor: .top) }
     }
 }
 
