@@ -5,6 +5,9 @@ struct JumpButton: View {
     let targets: [String]
     let visible: Set<String>
     let proxy: ScrollViewProxy
+    /// The target to jump to, worked out at the moment of the press. SwiftUI keeps the action a keyboard shortcut
+    /// was first registered with, so `targets` and `visible` in there are from when the button appeared.
+    let liveNext: () -> String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped on each tap, so the chevron nudges down in the direction the page moves.
     @State private var taps = 0
@@ -26,9 +29,10 @@ struct JumpButton: View {
     }
 
     /// Shown only once the Timeline or a tweet is on screen, so it never floats over the summary text,
-    /// and only while there's somewhere further down to go, so it never sits there disabled at the end.
-    static func shows(visible: Set<String>, in targets: [String]) -> Bool {
-        targets.contains(where: visible.contains) && next(after: visible, in: targets) != nil
+    /// and only while there's somewhere further down to go, so it never sits there doing nothing. `atEnd` is the bottom
+    /// of the page: the last few tweets fit on one screen, so the last one itself rarely becomes the topmost.
+    static func shows(visible: Set<String>, in targets: [String], atEnd: Bool = false) -> Bool {
+        !atEnd && targets.contains(where: visible.contains) && next(after: visible, in: targets) != nil
     }
 
     /// The target after the topmost visible one; the first target if none is visible yet.
@@ -41,7 +45,7 @@ struct JumpButton: View {
     }
 
     private func jump() {
-        guard let next else { return }
+        guard let next = liveNext() else { return }
         taps += 1
         if reduceMotion { proxy.scrollTo(next, anchor: .top) }
         else { withAnimation(.snappy) { proxy.scrollTo(next, anchor: .top) } }

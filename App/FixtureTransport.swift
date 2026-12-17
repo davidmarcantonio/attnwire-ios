@@ -12,8 +12,19 @@ nonisolated struct FixtureTransport: HTTPTransport {
         else if path.hasSuffix("/trending") { name = "trending" }
         else if path.hasSuffix("/stories") { name = request.url?.query()?.contains("query=") == true ? "search" : "feed" }
         else { name = "story" }
-        let url = Bundle.main.url(forResource: name, withExtension: "json")
-        var data = url.flatMap { try? Data(contentsOf: $0) } ?? Data("{}".utf8)
+        let arguments = ProcessInfo.processInfo.arguments
+        // UI tests: `-UITestSlowExtras 1500` holds back the timeline, then the tweets, like a slow network (milliseconds).
+        if name == "chain" || name == "tweets", let i = arguments.firstIndex(of: "-UITestSlowExtras"),
+           arguments.indices.contains(i + 1), let delay = Int(arguments[i + 1]) {
+            try await Task.sleep(for: .milliseconds(delay))
+        }
+        var data = Self.bundled(name)
+        // `-UITestEachStory` answers with the story that was asked for, not the same one every time.
+        if name == "story", arguments.contains("-UITestEachStory") {
+            data = Self.story(data, as: request.url?.lastPathComponent ?? "", from: Self.bundled("feed"))
+        }
+        // `-UITestArticleLink` puts a link to an article in the first key tweet.
+        if name == "story", arguments.contains("-UITestArticleLink") { data = Self.addArticleLink(data) }
         if name == "feed", let tags = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "tags" })?.value {
             data = Self.filterFeed(data, tags: Set(tags.split(separator: ",").map(String.init)))
@@ -33,6 +44,30 @@ nonisolated struct FixtureTransport: HTTPTransport {
             data = Self.pageTweets(data, offset: offset, limit: 100, total: 660)
         }
         return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+
+    private static func bundled(_ name: String) -> Data {
+        Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? Data(contentsOf: $0) } ?? Data("{}".utf8)
+    }
+
+    /// The story fixture with the slug and title of `slug` in the feed fixture.
+    static func story(_ data: Data, as slug: String, from feed: Data) -> Data {
+        guard var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let groups = (try? JSONSerialization.jsonObject(with: feed) as? [String: Any])?["dayGroups"] as? [[String: Any]],
+              let match = groups.flatMap({ $0["stories"] as? [[String: Any]] ?? [] }).first(where: { $0["slug"] as? String == slug })
+        else { return data }
+        root["slug"] = slug
+        root["title"] = match["title"]
+        return (try? JSONSerialization.data(withJSONObject: root)) ?? data
+    }
+
+    /// Starts the first key tweet with a link, so it's on the card's first line.
+    static func addArticleLink(_ data: Data) -> Data {
+        guard var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var tweets = root["selectedTweets"] as? [[String: Any]], !tweets.isEmpty else { return data }
+        tweets[0]["text"] = "https://example.com/article " + (tweets[0]["text"] as? String ?? "")
+        root["selectedTweets"] = tweets
+        return (try? JSONSerialization.data(withJSONObject: root)) ?? data
     }
 
     /// Repeats the earlier versions (with unique slugs) ahead of the current one until the chain has `count` stories.

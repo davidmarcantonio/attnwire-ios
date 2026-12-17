@@ -1,4 +1,4 @@
-import CoreSpotlight
+@preconcurrency import CoreSpotlight
 import Foundation
 import HuggingNewsKit
 import SwiftData
@@ -19,9 +19,11 @@ enum SpotlightIndex {
     /// Rebuilds the saved-story index, picking up saves synced from other devices.
     static func reindexAll(in context: ModelContext) {
         let items = ((try? context.fetch(FetchDescriptor<SavedStory>())) ?? []).map(searchable)
-        let index = CSSearchableIndex.default()
-        index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in
-            index.indexSearchableItems(items)
+        Task {
+            let index = CSSearchableIndex.default()
+            // Clears first, so stories removed on another device go too. A failed delete still indexes what's here.
+            try? await index.deleteSearchableItems(withDomainIdentifiers: [domain])
+            try? await index.indexSearchableItems(items)
         }
     }
 

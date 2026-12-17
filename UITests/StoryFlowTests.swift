@@ -30,7 +30,10 @@ final class StoryFlowTests: XCTestCase {
         // Scrolling the story down minimizes the tab bar to Feed and Search; tapping the minimized tab brings every tab back.
         let saved = app.buttons["Saved"].firstMatch
         if !saved.exists {
-            app.buttons.matching(NSPredicate(format: "label == 'Feed' AND value == 'Collapsed'")).firstMatch.tap()
+            let minimized = app.buttons.matching(NSPredicate(format: "label == 'Feed' AND value == 'Collapsed'")).firstMatch
+            // iOS 27.3 leaves the minimized bar out of the accessibility tree, so tap where it sits: bottom left.
+            if minimized.exists { minimized.tap() }
+            else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.944)).tap() }
         }
         XCTAssertTrue(saved.waitForExistence(timeout: 5), "Tab bar should expand to show the Saved tab")
         app.buttons["Saved"].firstMatch.tap()

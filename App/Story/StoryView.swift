@@ -18,11 +18,15 @@ struct StoryView: View {
     @State private var model: StoryModel?
     @State private var visibleAnchors: Set<String> = []
     @State private var restoredPosition = false
+    /// The reader has scrolled since the page opened, so a late restore must leave them alone.
+    @State private var readerScrolled = false
     /// Paragraphs, the timeline and tweets now on screen, so a fold or resize keeps the reader's place.
     @State private var onScreen: Set<String> = []
     /// Lets Show All put the page back where it was; `offsetY` follows the reader's scrolling.
     @State private var position = ScrollPosition()
     @State private var offsetY: CGFloat = 0
+    /// The page can't scroll any further down.
+    @State private var atEnd = false
     @Namespace private var rotorSpace
     /// Bumped on each save (not on removal), so the bookmark bounces only when a story goes in.
     @State private var saveBounce = 0
@@ -39,7 +43,7 @@ struct StoryView: View {
     /// The Next arrow appears once the Timeline or Tweets reach the screen, never over the summary.
     private var showsJump: Bool {
         guard let model, !model.tweets.isEmpty else { return false }
-        return JumpButton.shows(visible: jumpVisible, in: jumpTargets(model))
+        return JumpButton.shows(visible: jumpVisible, in: jumpTargets(model), atEnd: atEnd)
     }
 
     /// What the Next arrow counts as on screen. `onScreen` carries each tweet's own visibility; `visibleAnchors`
@@ -52,18 +56,20 @@ struct StoryView: View {
                 .overlay(alignment: .bottomTrailing) {
                     ZStack {
                         if let model, showsJump {
-                            JumpButton(targets: jumpTargets(model), visible: jumpVisible, proxy: proxy)
+                            JumpButton(targets: jumpTargets(model), visible: jumpVisible, proxy: proxy,
+                                       liveNext: { JumpButton.next(after: jumpVisible, in: jumpTargets(model)) })
                                 .padding()
                                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }
                     }
                     .animation(reduceMotion ? nil : .snappy, value: showsJump)
                 }
-                .task(id: model?.story?.summary.slug) { restorePosition(proxy) }
+                .task(id: restoreStage) { await restorePosition(proxy) }
         }
         .navigationTitle(current?.primaryRoutingTopic.map(KnownTags.name) ?? "Story")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .background { menuShortcuts }
         .task {
             if model == nil {
                 let env = env, slug = slug, context = context
@@ -136,6 +142,10 @@ struct StoryView: View {
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in offsetY = y }
+        .onScrollGeometryChange(for: Bool.self, of: {
+            $0.visibleRect.maxY >= $0.contentSize.height + $0.contentInsets.bottom - 1
+        }) { _, end in atEnd = end }
+        .onScrollPhaseChange { _, phase in if phase == .interacting { readerScrolled = true } }
         .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.3) { visibleAnchors = Set($0) }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .themedBackground()
@@ -196,16 +206,27 @@ struct StoryView: View {
             Menu("More", systemImage: "ellipsis") {
                 if let current {
                     Button("Open on HuggingNews", systemImage: "safari") { openURL(current.webURL) }
-                        .keyboardShortcut("o", modifiers: [])
                 }
                 if let storyStep {
                     Button("Next Story", systemImage: "chevron.down") { storyStep(1) }
-                        .keyboardShortcut("j", modifiers: [])
                     Button("Previous Story", systemImage: "chevron.up") { storyStep(-1) }
-                        .keyboardShortcut("k", modifiers: [])
                 }
             }
         }
+    }
+
+    /// The More menu's keys. SwiftUI doesn't listen for shortcuts on buttons inside a closed menu, so they live here.
+    private var menuShortcuts: some View {
+        ZStack {
+            if let current {
+                Button("Open on HuggingNews") { openURL(current.webURL) }.keyboardShortcut("o", modifiers: [])
+            }
+            if let storyStep {
+                Button("Next Story") { storyStep(1) }.keyboardShortcut("j", modifiers: [])
+                Button("Previous Story") { storyStep(-1) }.keyboardShortcut("k", modifiers: [])
+            }
+        }
+        .hidden()
     }
 
     private func toggleSave() {
@@ -290,6 +311,8 @@ struct StoryView: View {
 
     private func savePosition() {
         guard let model, model.story != nil else { return }
+        // Left before the saved place could be restored: keep it rather than saving the top of the page over it.
+        if !restoredPosition, !readerScrolled, savedAnchor != nil { return }
         // Paragraph-level when we have it, so reopening (or a fold) lands on the same paragraph.
         let top = readingOrder.first { onScreen.contains($0) }
             ?? (["summary"] + jumpTargets(model)).first { visibleAnchors.contains($0) } ?? "summary"
@@ -297,12 +320,30 @@ struct StoryView: View {
         ReadingPositionStore.save(slug: slug, section: section, anchorID: top, in: context)
     }
 
-    private func restorePosition(_ proxy: ScrollViewProxy) {
-        guard !restoredPosition, model?.story != nil,
-              let position = ReadingPositionStore.load(slug, in: context),
-              let anchor = position.anchorID, anchor != "summary" else { return }
+    /// Where the reader left this story, unless that was the top.
+    private var savedAnchor: String? {
+        guard let anchor = ReadingPositionStore.load(slug, in: context)?.anchorID, anchor != "summary" else { return nil }
+        return anchor
+    }
+
+    /// Restoring is tried when the story text arrives and again when the timeline and tweets have.
+    private enum RestoreStage { case waiting, story, extras }
+    private var restoreStage: RestoreStage {
+        guard let model, model.story != nil else { return .waiting }
+        return model.extrasLoaded ? .extras : .story
+    }
+
+    /// Puts the reader back where they left off. A paragraph can be restored as soon as the text is in. A timeline or
+    /// tweet has to wait: until everything above it has loaded it isn't there yet, or isn't where it will end up.
+    private func restorePosition(_ proxy: ScrollViewProxy) async {
+        guard !restoredPosition, !readerScrolled, let anchor = savedAnchor else { return }
+        let paragraphs = SummaryText.paragraphs(model?.story?.body ?? "").indices.map(SummaryText.anchorID)
+        guard restoreStage == .extras || (restoreStage == .story && paragraphs.contains(anchor)) else { return }
         restoredPosition = true
         proxy.scrollTo(anchor, anchor: .top)
+        // Lazy rows above a far-off tweet are measured on the way there, so settle once more.
+        try? await Task.sleep(for: .milliseconds(350))
+        if !readerScrolled { proxy.scrollTo(anchor, anchor: .top) }
     }
 }
 
@@ -374,17 +415,31 @@ private struct AttentionStrip: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { meter; Spacer(minLength: 8); tickers }
-            VStack(alignment: .leading, spacing: 8) { meter; tickers }
+            HStack(spacing: 10) { meter(.row); Spacer(minLength: 8); tickers(.row) }
+            VStack(alignment: .leading, spacing: 8) { meter(.row); tickers(.row) }
+            // The largest text sizes on iPhone: everything under everything else, so nothing runs off the page.
+            VStack(alignment: .leading, spacing: 8) { meter(.column); tickers(.column) }
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Color.meterOff.opacity(0.45), in: .rect(cornerRadius: 12, style: .continuous))
     }
 
-    private var meter: some View {
-        HStack(spacing: 10) {
+    private enum Arrangement {
+        case row, column
+        func layout(spacing: CGFloat) -> AnyLayout {
+            self == .row ? AnyLayout(HStackLayout(spacing: spacing))
+                         : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+        }
+    }
+
+    private func meter(_ arrangement: Arrangement) -> some View {
+        let layout = arrangement.layout(spacing: 10)
+        return layout {
             AttentionMeter(tweets: story.tweetCount, axis: .horizontal, cellLength: 12, cellThickness: 12)
+                // Decoration: seven cells at the two largest sizes are wider than a small iPhone's page.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             Text("^[\(story.tweetCount) tweet](inflect: true)")
                 .font(.subheadline.weight(.semibold))
                 .fixedSize() // short labels never truncate; the one-row (iPad) layout otherwise clips them
@@ -392,9 +447,10 @@ private struct AttentionStrip: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var tickers: some View {
+    @ViewBuilder private func tickers(_ arrangement: Arrangement) -> some View {
         if showTickers, !story.tickers.isEmpty {
-            HStack(spacing: 6) {
+            let layout = arrangement.layout(spacing: 6)
+            layout {
                 ForEach(story.tickers.prefix(3), id: \.ticker) { ticker in
                     Text(ticker.ticker)
                         .font(.caption.weight(.semibold))

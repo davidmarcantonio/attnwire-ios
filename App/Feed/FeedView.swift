@@ -17,6 +17,9 @@ struct FeedView: View {
     @State private var path: [StorySummary] = []
     /// Story rows at least half on screen, for keeping the reader's place across width changes.
     @State private var visibleSlugs: Set<String> = []
+    /// Works out which rows the reader has scrolled past, for Mark as Read.
+    @State private var readOnScroll = ReadOnScroll()
+    @State private var isScrolling = false
     /// Slugs the last Mark All as Read added, while its Undo is offered.
     @State private var undoSlugs: [String] = []
     /// Bumped each time Mark All as Read marks something, so the checkmark bounces once per use.
@@ -31,7 +34,10 @@ struct FeedView: View {
                 .storyLinkDestination()
                 .navigationDestination(for: StorySummary.self) { story in
                     StoryView(slug: story.slug, summary: story)
-                        .environment(\.storyStep, StoryStepAction { step(from: story, by: $0) })
+                        // Next Story swaps the last item of `path` in place. Without its own identity the page would
+                        // keep the old story's model, text and saved position.
+                        .id(story.slug)
+                        .environment(\.storyStep, StoryStepAction { step(by: $0) })
                 }
                 .toolbar {
                     if let topic {
@@ -100,8 +106,10 @@ struct FeedView: View {
     }
 
     /// J/K on iPad/Mac: replace the open story with its neighbour in the visible feed.
-    private func step(from story: StorySummary, by offset: Int) {
-        guard let model else { return }
+    /// Steps from the story now open, read at the press: `StoryStepAction`s all compare equal, so after one step the
+    /// page still has the first story's action.
+    private func step(by offset: Int) {
+        guard let model, let story = path.last else { return }
         let stories = model.visibleGroups.flatMap(\.stories)
         guard let i = stories.firstIndex(where: { $0.slug == story.slug }),
               stories.indices.contains(i + offset), !path.isEmpty else { return }
@@ -154,9 +162,6 @@ struct FeedView: View {
                         .navigationLinkIndicatorVisibility(.hidden)
                         .storyActions(story)
                         .reportsVisibility(story.slug, into: $visibleSlugs, threshold: 0.5)
-                        .onDisappear {
-                            if prefs.values.markRead == .onScrollPast { ReadStore.markRead(story.slug, in: env.context) }
-                        }
                     }
                 } header: {
                     // Pinned headers are transparent on iOS 26+, so rows showed through under the nav bar.
@@ -174,6 +179,12 @@ struct FeedView: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .themedBackground()
         .refreshable { await model.refresh() }
+        .onScrollPhaseChange { _, phase in isScrolling = phase != .idle }
+        .onChange(of: visibleSlugs) {
+            let passed = readOnScroll.passed(order: groups.flatMap(\.stories).map(\.slug), visible: visibleSlugs,
+                                             scrolling: isScrolling)
+            if prefs.values.markRead == .onScrollPast, !passed.isEmpty { ReadStore.markAllRead(passed, in: env.context) }
+        }
         .keepsReadingAnchor(proxy) {
             model.visibleGroups.lazy.flatMap(\.stories).first { visibleSlugs.contains($0.slug) }?.id
         }
@@ -266,16 +277,20 @@ struct OfflineHeader: View {
 enum DayLabel {
     /// "Today", "Yesterday", or "Wed, Nov 26" for an Eastern-Time day key.
     static func format(_ dayKey: String) -> String {
+        let eastern = TimeZone(identifier: "America/New_York")!
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TimeZone(identifier: "America/New_York")
+        f.timeZone = eastern
         f.dateFormat = "yyyy-MM-dd"
         guard let date = f.date(from: dayKey) else { return dayKey }
         var cal = Calendar.current
-        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        cal.timeZone = eastern
         if cal.isDateInToday(date) { return "Today" }
         if cal.isDateInYesterday(date) { return "Yesterday" }
-        return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        // Midnight in New York is still the day before in Los Angeles, so print it in Eastern Time too.
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = eastern
+        return date.formatted(style)
     }
 }
 
