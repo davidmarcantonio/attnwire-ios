@@ -37,7 +37,7 @@ struct FeedView: View {
                         // Next Story swaps the last item of `path` in place. Without its own identity the page would
                         // keep the old story's model, text and saved position.
                         .id(story.slug)
-                        .environment(\.storyStep, StoryStepAction { step(from: story, by: $0) })
+                        .environment(\.storyStep, StoryStepAction { step(by: $0) })
                 }
                 .toolbar {
                     if let topic {
@@ -106,8 +106,10 @@ struct FeedView: View {
     }
 
     /// J/K on iPad/Mac: replace the open story with its neighbour in the visible feed.
-    private func step(from story: StorySummary, by offset: Int) {
-        guard let model else { return }
+    /// Steps from the story now open, read at the press: `StoryStepAction`s all compare equal, so after one step the
+    /// page still has the first story's action.
+    private func step(by offset: Int) {
+        guard let model, let story = path.last else { return }
         let stories = model.visibleGroups.flatMap(\.stories)
         guard let i = stories.firstIndex(where: { $0.slug == story.slug }),
               stories.indices.contains(i + offset), !path.isEmpty else { return }

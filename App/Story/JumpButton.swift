@@ -5,6 +5,9 @@ struct JumpButton: View {
     let targets: [String]
     let visible: Set<String>
     let proxy: ScrollViewProxy
+    /// The target to jump to, worked out at the moment of the press. SwiftUI keeps the action a keyboard shortcut
+    /// was first registered with, so `targets` and `visible` in there are from when the button appeared.
+    let liveNext: () -> String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Bumped on each tap, so the chevron nudges down in the direction the page moves.
     @State private var taps = 0
@@ -42,7 +45,7 @@ struct JumpButton: View {
     }
 
     private func jump() {
-        guard let next else { return }
+        guard let next = liveNext() else { return }
         taps += 1
         if reduceMotion { proxy.scrollTo(next, anchor: .top) }
         else { withAnimation(.snappy) { proxy.scrollTo(next, anchor: .top) } }

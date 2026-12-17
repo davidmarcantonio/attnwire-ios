@@ -56,7 +56,8 @@ struct StoryView: View {
                 .overlay(alignment: .bottomTrailing) {
                     ZStack {
                         if let model, showsJump {
-                            JumpButton(targets: jumpTargets(model), visible: jumpVisible, proxy: proxy)
+                            JumpButton(targets: jumpTargets(model), visible: jumpVisible, proxy: proxy,
+                                       liveNext: { JumpButton.next(after: jumpVisible, in: jumpTargets(model)) })
                                 .padding()
                                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }
@@ -68,6 +69,7 @@ struct StoryView: View {
         .navigationTitle(current?.primaryRoutingTopic.map(KnownTags.name) ?? "Story")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .background { menuShortcuts }
         .task {
             if model == nil {
                 let env = env, slug = slug, context = context
@@ -204,16 +206,27 @@ struct StoryView: View {
             Menu("More", systemImage: "ellipsis") {
                 if let current {
                     Button("Open on HuggingNews", systemImage: "safari") { openURL(current.webURL) }
-                        .keyboardShortcut("o", modifiers: [])
                 }
                 if let storyStep {
                     Button("Next Story", systemImage: "chevron.down") { storyStep(1) }
-                        .keyboardShortcut("j", modifiers: [])
                     Button("Previous Story", systemImage: "chevron.up") { storyStep(-1) }
-                        .keyboardShortcut("k", modifiers: [])
                 }
             }
         }
+    }
+
+    /// The More menu's keys. SwiftUI doesn't listen for shortcuts on buttons inside a closed menu, so they live here.
+    private var menuShortcuts: some View {
+        ZStack {
+            if let current {
+                Button("Open on HuggingNews") { openURL(current.webURL) }.keyboardShortcut("o", modifiers: [])
+            }
+            if let storyStep {
+                Button("Next Story") { storyStep(1) }.keyboardShortcut("j", modifiers: [])
+                Button("Previous Story") { storyStep(-1) }.keyboardShortcut("k", modifiers: [])
+            }
+        }
+        .hidden()
     }
 
     private func toggleSave() {

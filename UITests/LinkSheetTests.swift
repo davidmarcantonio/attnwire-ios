@@ -25,14 +25,4 @@ final class LinkSheetTests: XCTestCase {
         link.tap()
         assertReader(app, "settings-reader")
     }
-
-    /// Safari's in-app view, whether or not the page itself loads.
-    @MainActor private func assertReader(_ app: XCUIApplication, _ name: String) {
-        sleep(4)
-        attach(app, name)
-        XCTAssertEqual(app.state, .runningForeground, "The link should stay in the app")
-        let safariView = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier IN {'SFSafariView', 'BrowserView?WebViewProcessID', 'OpenInSafariButton', 'URL'} OR label IN {'Open in Safari', 'Address'}")).firstMatch
-        if !safariView.waitForExistence(timeout: 10) { print(app.debugDescription); XCTFail("Safari's in-app view should open") }
-    }
 }
