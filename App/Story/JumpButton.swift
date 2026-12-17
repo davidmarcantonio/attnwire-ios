@@ -26,9 +26,10 @@ struct JumpButton: View {
     }
 
     /// Shown only once the Timeline or a tweet is on screen, so it never floats over the summary text,
-    /// and only while there's somewhere further down to go, so it never sits there disabled at the end.
-    static func shows(visible: Set<String>, in targets: [String]) -> Bool {
-        targets.contains(where: visible.contains) && next(after: visible, in: targets) != nil
+    /// and only while there's somewhere further down to go, so it never sits there doing nothing. `atEnd` is the bottom
+    /// of the page: the last few tweets fit on one screen, so the last one itself rarely becomes the topmost.
+    static func shows(visible: Set<String>, in targets: [String], atEnd: Bool = false) -> Bool {
+        !atEnd && targets.contains(where: visible.contains) && next(after: visible, in: targets) != nil
     }
 
     /// The target after the topmost visible one; the first target if none is visible yet.

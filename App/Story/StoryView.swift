@@ -23,6 +23,8 @@ struct StoryView: View {
     /// Lets Show All put the page back where it was; `offsetY` follows the reader's scrolling.
     @State private var position = ScrollPosition()
     @State private var offsetY: CGFloat = 0
+    /// The page can't scroll any further down.
+    @State private var atEnd = false
     @Namespace private var rotorSpace
     /// Bumped on each save (not on removal), so the bookmark bounces only when a story goes in.
     @State private var saveBounce = 0
@@ -39,7 +41,7 @@ struct StoryView: View {
     /// The Next arrow appears once the Timeline or Tweets reach the screen, never over the summary.
     private var showsJump: Bool {
         guard let model, !model.tweets.isEmpty else { return false }
-        return JumpButton.shows(visible: jumpVisible, in: jumpTargets(model))
+        return JumpButton.shows(visible: jumpVisible, in: jumpTargets(model), atEnd: atEnd)
     }
 
     /// What the Next arrow counts as on screen. `onScreen` carries each tweet's own visibility; `visibleAnchors`
@@ -136,6 +138,9 @@ struct StoryView: View {
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in offsetY = y }
+        .onScrollGeometryChange(for: Bool.self, of: {
+            $0.visibleRect.maxY >= $0.contentSize.height + $0.contentInsets.bottom - 1
+        }) { _, end in atEnd = end }
         .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.3) { visibleAnchors = Set($0) }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .themedBackground()

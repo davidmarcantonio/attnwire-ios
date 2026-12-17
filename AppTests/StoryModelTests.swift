@@ -281,6 +281,12 @@ struct JumpButtonTests {
         #expect(JumpButton.shows(visible: ["t1", "t2"], in: targets))
         #expect(!JumpButton.shows(visible: ["t2"], in: targets))
     }
+
+    @Test func hiddenAtTheEndOfThePage() {
+        let targets = ["timeline", "t1", "t2", "t3"]
+        #expect(JumpButton.shows(visible: ["t1", "t2", "t3"], in: targets, atEnd: false))
+        #expect(!JumpButton.shows(visible: ["t1", "t2", "t3"], in: targets, atEnd: true))
+    }
 }
 
 struct TweetTextTests {
