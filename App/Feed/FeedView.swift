@@ -269,16 +269,20 @@ struct OfflineHeader: View {
 enum DayLabel {
     /// "Today", "Yesterday", or "Wed, Nov 26" for an Eastern-Time day key.
     static func format(_ dayKey: String) -> String {
+        let eastern = TimeZone(identifier: "America/New_York")!
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TimeZone(identifier: "America/New_York")
+        f.timeZone = eastern
         f.dateFormat = "yyyy-MM-dd"
         guard let date = f.date(from: dayKey) else { return dayKey }
         var cal = Calendar.current
-        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        cal.timeZone = eastern
         if cal.isDateInToday(date) { return "Today" }
         if cal.isDateInYesterday(date) { return "Yesterday" }
-        return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        // Midnight in New York is still the day before in Los Angeles, so print it in Eastern Time too.
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = eastern
+        return date.formatted(style)
     }
 }
 
