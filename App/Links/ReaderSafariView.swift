@@ -21,7 +21,8 @@ struct IdentifiedURL: Identifiable {
     var id: String { url.absoluteString }
 }
 
-/// Installs the app-wide link handler and the Reader sheet.
+/// Installs the link handler and the Reader sheet. Every sheet that shows links needs its own: a view can't present
+/// Reader while one of its sheets is already up.
 struct LinkHandling: ViewModifier {
     @Environment(Preferences.self) private var prefs
     @State private var reader: IdentifiedURL?

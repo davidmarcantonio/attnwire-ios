@@ -76,6 +76,7 @@ struct RootView: View {
         .preferredColorScheme(colorScheme)
         .sheet(isPresented: $showSettings) {
             SettingsView()
+                .linkHandling() // its own, so Reader can open on top of this sheet rather than under it
                 .tint(accentColor)
                 .preferredColorScheme(colorScheme)
         }
@@ -91,6 +92,7 @@ struct RootView: View {
                     .storyDestinations()
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { linkedStory = nil } } }
             }
+            .linkHandling() // sheets attached out here don't get the one above
             .tint(accentColor)
             .preferredColorScheme(colorScheme)
         }
