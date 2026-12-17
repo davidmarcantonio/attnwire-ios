@@ -35,12 +35,12 @@ final class QueueTransport: HTTPTransport, @unchecked Sendable {
     }
 }
 
-func story(_ slug: String, tags: [String] = [], topic: String = "ai") -> String {
+nonisolated func story(_ slug: String, tags: [String] = [], topic: String = "ai") -> String {
     let t = tags.map { #"{"slug":"\#($0)","name":"\#($0)"}"# }.joined(separator: ",")
     return #"{"slug":"\#(slug)","title":"T \#(slug)","primaryRoutingTopic":"\#(topic)","routingTopicKeys":["\#(topic)"],"topicTags":[\#(t)]}"#
 }
 
-func feedJSON(_ stories: [String], hasMore: Bool = false, next: String? = nil, day: String = "2026-11-28") -> String {
+nonisolated func feedJSON(_ stories: [String], hasMore: Bool = false, next: String? = nil, day: String = "2026-11-28") -> String {
     let n = next.map { #","nextBeforeDayKey":"\#($0)""# } ?? ""
     return #"{"dayGroups":[{"dayKey":"\#(day)","stories":[\#(stories.joined(separator: ","))]}],"hasMore":\#(hasMore)\#(n)}"#
 }
@@ -77,4 +77,21 @@ func fixtureData(_ name: String) throws -> Data {
 func tweetsJSON(count: Int, total: Int) -> String {
     let items = (0..<count).map { #"{"tweetId":"t\#($0)","authorHandle":"a\#($0)","text":"tweet \#($0)"}"# }
     return #"{"total":\#(total),"sourceCount":\#(total),"truncated":false,"tweets":[\#(items.joined(separator: ","))]}"#
+}
+
+/// Answers each request through a closure, so a test can page, delay, or fail single calls.
+struct ClosureTransport: HTTPTransport {
+    let reply: @Sendable (URL) async throws -> Data
+    init(_ reply: @escaping @Sendable (URL) async throws -> Data) { self.reply = reply }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let url = request.url!
+        return (try await reply(url), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+extension URL {
+    nonisolated func queryValue(_ name: String) -> String? {
+        URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
+    }
 }
