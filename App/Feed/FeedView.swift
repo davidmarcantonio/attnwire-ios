@@ -17,6 +17,9 @@ struct FeedView: View {
     @State private var path: [StorySummary] = []
     /// Story rows at least half on screen, for keeping the reader's place across width changes.
     @State private var visibleSlugs: Set<String> = []
+    /// Works out which rows the reader has scrolled past, for Mark as Read.
+    @State private var readOnScroll = ReadOnScroll()
+    @State private var isScrolling = false
     /// Slugs the last Mark All as Read added, while its Undo is offered.
     @State private var undoSlugs: [String] = []
     /// Bumped each time Mark All as Read marks something, so the checkmark bounces once per use.
@@ -157,9 +160,6 @@ struct FeedView: View {
                         .navigationLinkIndicatorVisibility(.hidden)
                         .storyActions(story)
                         .reportsVisibility(story.slug, into: $visibleSlugs, threshold: 0.5)
-                        .onDisappear {
-                            if prefs.values.markRead == .onScrollPast { ReadStore.markRead(story.slug, in: env.context) }
-                        }
                     }
                 } header: {
                     // Pinned headers are transparent on iOS 26+, so rows showed through under the nav bar.
@@ -177,6 +177,12 @@ struct FeedView: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .themedBackground()
         .refreshable { await model.refresh() }
+        .onScrollPhaseChange { _, phase in isScrolling = phase != .idle }
+        .onChange(of: visibleSlugs) {
+            let passed = readOnScroll.passed(order: groups.flatMap(\.stories).map(\.slug), visible: visibleSlugs,
+                                             scrolling: isScrolling)
+            if prefs.values.markRead == .onScrollPast, !passed.isEmpty { ReadStore.markAllRead(passed, in: env.context) }
+        }
         .keepsReadingAnchor(proxy) {
             model.visibleGroups.lazy.flatMap(\.stories).first { visibleSlugs.contains($0.slug) }?.id
         }
