@@ -234,7 +234,6 @@ struct TweetsSection: View {
 struct TweetCard: View {
     let tweet: Tweet
     @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -277,25 +276,26 @@ struct TweetCard: View {
     }
 
     private var author: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
-        return HStack(alignment: .firstTextBaseline) {
-            layout {
-                if let name = tweet.authorDisplayName, !name.isEmpty {
-                    Text(name).font(.subheadline.weight(.semibold))
+        // Level with the 44 pt button; on a shared baseline, a second line would push the card's text down.
+        HStack(alignment: .top) {
+            // A handle has no spaces, so a squeezed column breaks it mid-word. Nothing here shares a row it doesn't
+            // fit: one row if everything does, then two or three, then one line each (the largest text sizes).
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) { name.fixedSize(); handle.fixedSize(); date.fixedSize(); role }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { name.fixedSize(); role }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { handle.fixedSize(); date.fixedSize() }
                 }
-                Text("@\(tweet.authorHandle)").font(.subheadline).foregroundStyle(.secondary)
-                if let date = tweet.tweetedAt {
-                    Text(date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(Color.mutedText)
+                VStack(alignment: .leading, spacing: 2) {
+                    name.fixedSize()
+                    handle.fixedSize()
+                    HStack(alignment: .firstTextBaseline, spacing: 6) { date.fixedSize(); role }
                 }
-                if let roleLabel {
-                    Text(roleLabel)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.mutedText)
-                        .fixedSize()
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .overlay(Capsule().strokeBorder(.quaternary))
+                VStack(alignment: .leading, spacing: 2) {
+                    name
+                    handle.lineLimit(1).minimumScaleFactor(0.5)
+                    date
+                    role
                 }
             }
             // One element as tall as the Open on X button: a combined element would shrink to the text's 18 pt
@@ -310,6 +310,34 @@ struct TweetCard: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
             }
+        }
+    }
+
+    @ViewBuilder private var name: some View {
+        if let name = tweet.authorDisplayName, !name.isEmpty {
+            Text(name).font(.subheadline.weight(.semibold))
+        }
+    }
+
+    private var handle: some View {
+        Text("@\(tweet.authorHandle)").font(.subheadline).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var date: some View {
+        if let date = tweet.tweetedAt {
+            Text(date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(Color.mutedText)
+        }
+    }
+
+    @ViewBuilder private var role: some View {
+        if let roleLabel {
+            Text(roleLabel)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.mutedText)
+                .fixedSize()
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .overlay(Capsule().strokeBorder(.quaternary))
         }
     }
 }
