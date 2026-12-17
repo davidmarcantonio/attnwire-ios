@@ -31,6 +31,9 @@ struct FeedView: View {
                 .storyLinkDestination()
                 .navigationDestination(for: StorySummary.self) { story in
                     StoryView(slug: story.slug, summary: story)
+                        // Next Story swaps the last item of `path` in place. Without its own identity the page would
+                        // keep the old story's model, text and saved position.
+                        .id(story.slug)
                         .environment(\.storyStep, StoryStepAction { step(from: story, by: $0) })
                 }
                 .toolbar {
