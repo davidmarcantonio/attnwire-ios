@@ -31,7 +31,7 @@ extension XCUIApplication {
     /// Tweet author lines ("Name, @handle, …") with their top edge between the bars, top to bottom.
     @MainActor func tweetAuthorsOnScreen() -> [(label: String, frame: CGRect)] {
         let top = navigationBars.firstMatch.frame.maxY, bottom = frame.height * 0.85
-        return descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '@' AND label CONTAINS ' ago'"))
+        return descendants(matching: .any).matching(identifier: "tweet-author")
             .allElementsBoundByIndex
             .map { ($0.label, $0.frame) }
             .filter { $0.1.minY > top && $0.1.minY < bottom }

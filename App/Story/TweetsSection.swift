@@ -303,6 +303,8 @@ struct TweetCard: View {
             .frame(minHeight: 44, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(authorLabel)
+            // UI tests find tweets by this; the label's date wording changes as the fixtures age.
+            .accessibilityIdentifier("tweet-author")
             Spacer(minLength: 8)
             if let url = tweet.url {
                 Button("Open on X", systemImage: "arrow.up.right.square") { openURL(url) }
