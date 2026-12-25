@@ -16,13 +16,23 @@ final class LinkSheetTests: XCTestCase {
     }
 
     @MainActor func testPrivacyPolicyInSettingsOpensInTheApp() throws {
+        try openFromSettings("Privacy Policy", "settings-reader")
+    }
+
+    /// HuggingNews's own pages aren't articles, so they open without Reader. They must still open from a sheet.
+    @MainActor func testHuggingNewsLinksInSettingsOpenInTheApp() throws {
+        try openFromSettings("HuggingNews Privacy Policy", "settings-huggingnews-privacy")
+        try openFromSettings("Stories from HuggingNews", "settings-huggingnews-site")
+    }
+
+    @MainActor private func openFromSettings(_ label: String, _ name: String) throws {
         let app = XCUIApplication.launched()
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Privacy Policy'")).firstMatch
+        let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
         let form = app.collectionViews.firstMatch
         for _ in 0..<14 where !(link.exists && link.isHittable) { form.swipeUp(velocity: .slow) }
         link.tap()
-        assertReader(app, "settings-reader")
+        assertReader(app, name)
     }
 }
