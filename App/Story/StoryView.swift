@@ -7,6 +7,9 @@ import TipKit
 struct StoryView: View {
     let slug: String
     var summary: StorySummary?
+    /// False for a neighbouring page in `StoryPager` that the reader hasn't settled on. Such a page shows its headline
+    /// but stays out of the title, toolbar and keys, loads nothing and isn't marked as read.
+    var isActive = true
 
     @Environment(AppEnvironment.self) private var env
     @Environment(Preferences.self) private var prefs
@@ -31,9 +34,10 @@ struct StoryView: View {
     /// Bumped on each save (not on removal), so the bookmark bounces only when a story goes in.
     @State private var saveBounce = 0
 
-    init(slug: String, summary: StorySummary? = nil) {
+    init(slug: String, summary: StorySummary? = nil, isActive: Bool = true) {
         self.slug = slug
         self.summary = summary
+        self.isActive = isActive
         _saved = Query(filter: #Predicate<SavedStory> { $0.slug == slug })
     }
 
@@ -66,11 +70,18 @@ struct StoryView: View {
                 }
                 .task(id: restoreStage) { await restorePosition(proxy) }
         }
-        .navigationTitle(current?.primaryRoutingTopic.map(KnownTags.name) ?? "Story")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { toolbar }
-        .background { menuShortcuts }
-        .task {
+        // In a background view so it can come and go with `isActive` without rebuilding the page: the title, toolbar
+        // and keys all reach the navigation bar from wherever they sit in the hierarchy.
+        .background {
+            if isActive {
+                menuShortcuts
+                    .navigationTitle(current?.primaryRoutingTopic.map(KnownTags.name) ?? "Story")
+                    .toolbar { toolbar }
+            }
+        }
+        .task(id: isActive) {
+            guard isActive else { return savePosition() }
             if model == nil {
                 let env = env, slug = slug, context = context
                 model = StoryModel(slug: slug, api: env.api, hasKey: { env.hasKey },

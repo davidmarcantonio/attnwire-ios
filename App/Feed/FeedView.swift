@@ -15,6 +15,8 @@ struct FeedView: View {
     @Query private var readMarks: [ReadMark]
     @State private var model: FeedModel?
     @State private var path: [StorySummary] = []
+    /// The story the reader last swiped to in the open story page, so the list can follow.
+    @State private var swipedTo: String?
     /// Story rows at least half on screen, for keeping the reader's place across width changes.
     @State private var visibleSlugs: Set<String> = []
     /// Works out which rows the reader has scrolled past, for Mark as Read.
@@ -33,11 +35,8 @@ struct FeedView: View {
                 .navigationSubtitle(model.flatMap { $0.isOffline ? nil : $0.lastUpdated }.map { "Updated \($0.formatted(.dateTime.hour().minute()))" } ?? "")
                 .storyLinkDestination()
                 .navigationDestination(for: StorySummary.self) { story in
-                    StoryView(slug: story.slug, summary: story)
-                        // Next Story swaps the last item of `path` in place. Without its own identity the page would
-                        // keep the old story's model, text and saved position.
-                        .id(story.slug)
-                        .environment(\.storyStep, StoryStepAction { step(by: $0) })
+                    // The pager keeps its own place, so `path` stays on the story that was opened.
+                    StoryPager(stories: model?.visibleGroups.flatMap(\.stories) ?? [], opening: story) { swipedTo = $0 }
                 }
                 .toolbar {
                     if let topic {
@@ -103,17 +102,6 @@ struct FeedView: View {
         guard let handoff = topicHandoff, let slug = handoff.wrappedValue, let model else { return }
         model.selectedTags = [slug]
         handoff.wrappedValue = nil
-    }
-
-    /// J/K on iPad/Mac: replace the open story with its neighbour in the visible feed.
-    /// Steps from the story now open, read at the press: `StoryStepAction`s all compare equal, so after one step the
-    /// page still has the first story's action.
-    private func step(by offset: Int) {
-        guard let model, let story = path.last else { return }
-        let stories = model.visibleGroups.flatMap(\.stories)
-        guard let i = stories.firstIndex(where: { $0.slug == story.slug }),
-              stories.indices.contains(i + offset), !path.isEmpty else { return }
-        path[path.count - 1] = stories[i + offset]
     }
 
     @ViewBuilder private var content: some View {
@@ -187,6 +175,11 @@ struct FeedView: View {
         }
         .keepsReadingAnchor(proxy) {
             model.visibleGroups.lazy.flatMap(\.stories).first { visibleSlugs.contains($0.slug) }?.id
+        }
+        // Follows the story page while it covers the list, so going back lands beside the story last read.
+        // No anchor: the list moves only as far as it takes to show the row, and not at all if it already does.
+        .onChange(of: swipedTo) { _, slug in
+            if let slug { proxy.scrollTo(slug) }
         }
         }
     }
