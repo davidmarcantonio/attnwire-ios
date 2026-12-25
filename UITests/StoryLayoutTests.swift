@@ -32,6 +32,7 @@ final class StoryLayoutTests: XCTestCase {
         fold.tap()
         XCTAssertEqual(toggle.value as? String, "Collapsed")
         XCTAssertTrue(toggle.waitForHittable(timeout: 5), "Folding should scroll the heading back into view")
+        sleep(1) // Folding scrolls a second time once the page settles, and a tap during that can be lost.
         toggle.tap()
         XCTAssertEqual(toggle.value as? String, "Expanded")
 
@@ -124,11 +125,18 @@ final class StoryLayoutTests: XCTestCase {
         XCTAssertTrue(toggle.isHittable, "The timeline should follow right after the key tweets")
 
         let toggleY = toggle.frame.minY
+        // On a 13-inch iPad the whole section fits on one screen, so the heading is there to measure against.
+        let tweetsHeading = app.buttons["tweets-toggle"]
+        let headingY = tweetsHeading.exists && tweetsHeading.isHittable ? tweetsHeading.frame.minY : nil
         showAll.tap()
         let showKey = app.buttons["tweets-show-key"]
         // Show All opens in place: the page doesn't jump back up to the heading or down past the new tweets.
         sleep(1)
-        XCTAssertFalse(showKey.isHittable, "Show All shouldn't scroll back up to the top of the tweets")
+        if let headingY {
+            XCTAssertEqual(tweetsHeading.frame.minY, headingY, accuracy: 2, "Show All shouldn't move the page")
+        } else {
+            XCTAssertFalse(showKey.isHittable, "Show All shouldn't scroll back up to the top of the tweets")
+        }
         XCTAssertFalse(toggle.isHittable, "The timeline should move down below the new tweets (was at \(toggleY))")
         XCTAssertGreaterThan(app.descendants(matching: .any).matching(identifier: "arrow.up.right.square")
             .allElementsBoundByIndex.filter(\.isHittable).count, 0, "Tweets should fill the screen where Show All was")
@@ -297,16 +305,21 @@ final class StoryLayoutTests: XCTestCase {
 
     /// Scrolls up in short, momentum-free drags until `element`'s top sits in `band` (a fraction of the screen height),
     /// so screenshots frame it the same way every run. A plain swipe flings past it on a long page.
+    /// If the page ends first (a tall iPad), the end of the page is as near the top as `element` can get.
     @MainActor private func bringNearTop(_ element: XCUIElement, in app: XCUIApplication,
                                          band: ClosedRange<CGFloat> = 0.18...0.36) {
         let height = app.frame.height
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75 - (band.upperBound - band.lowerBound)))
+        var atEnd = false
         for _ in 0..<40 {
             if element.exists, element.frame.minY <= height * band.upperBound { break }
+            let before = element.exists ? element.frame.minY : nil
             from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+            if let before, element.exists, abs(element.frame.minY - before) < 1 { atEnd = true; break }
         }
-        XCTAssertTrue(element.exists && band.contains(element.frame.minY / height),
+        XCTAssertTrue(element.exists && (band.contains(element.frame.minY / height) || (atEnd && element.isHittable)),
                       "\(element) should sit at \(band) of the screen, is at \(element.frame.minY / height)")
         sleep(1)
     }

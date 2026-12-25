@@ -13,6 +13,10 @@ import SwiftData
     private(set) var tweetTotal = 0
     private(set) var state: State = .loading
     private(set) var isLoadingTweets = false
+    /// The timeline and tweets have arrived (or failed), so what's on the page below the summary is settled.
+    private(set) var extrasLoaded = false
+    /// True while `tweets` holds only the story's own picks, because the full list couldn't load.
+    private(set) var hasOnlyKeyTweets = false
 
     @ObservationIgnored private let api: APIClient
     @ObservationIgnored private let hasKey: () -> Bool
@@ -46,8 +50,11 @@ import SwiftData
             return tweet
         }
     }
-    /// Every tweet behind the story, as far as we know: the full list's total, or the story's own count before that loads.
-    var allTweetCount: Int { max(tweetTotal, story?.summary.tweetCount ?? 0, tweets.count) }
+    /// Every tweet the page can show: the full list's total, or the story's own count before that loads. Offline that's
+    /// just the key tweets, so the page doesn't offer a Show All that has nothing more to show.
+    var allTweetCount: Int {
+        hasOnlyKeyTweets ? tweets.count : max(tweetTotal, story?.summary.tweetCount ?? 0, tweets.count)
+    }
     /// The mode the page can actually show: Key Tweets needs key tweets, so without them it shows them all.
     func effectiveDisplay(_ display: PreferencesValues.TweetsDisplay) -> PreferencesValues.TweetsDisplay {
         display == .keyTweets && keyTweets.isEmpty ? .all : display
@@ -83,10 +90,10 @@ import SwiftData
             case .offline, .timeout:
                 if let data = savedSnapshot(), let saved = try? JSONDecoder.huggingNews.decode(Story.self, from: data) {
                     story = saved
-                    tweets = saved.selectedTweets
-                    tweetTotal = saved.selectedTweets.count
+                    showOnlyKeyTweets(of: saved)
                 }
                 state = .offline
+                extrasLoaded = true
                 return
             default:
                 state = story == nil ? .failed : .loaded
@@ -100,18 +107,29 @@ import SwiftData
         // Timeline and tweets are extras: a failure here never hides the story.
         if let c = try? await api.chain(slug) { chain = c.stories }
         await loadFirstTweets()
+        extrasLoaded = true
     }
 
+    /// Loads the first page. On a reload the further pages the reader asked for stay below it.
     private func loadFirstTweets() async {
         isLoadingTweets = true
         defer { isLoadingTweets = false }
         if let page = try? await api.tweets(slug, offset: 0, limit: Self.tweetPageSize) {
-            tweets = page.tweets
-            tweetTotal = max(page.total, page.tweets.count)
-        } else if let selected = story?.selectedTweets {
-            tweets = selected
-            tweetTotal = selected.count
+            let fresh = Set(page.tweets.map(\.id))
+            tweets = page.tweets + (hasOnlyKeyTweets ? [] : tweets.filter { !fresh.contains($0.id) })
+            tweetTotal = max(page.total, tweets.count)
+            hasOnlyKeyTweets = false
+        } else if let story {
+            showOnlyKeyTweets(of: story)
         }
+    }
+
+    /// Falls back to the story's own picks, unless the page already shows more than that.
+    private func showOnlyKeyTweets(of story: Story) {
+        guard tweets.isEmpty || hasOnlyKeyTweets else { return }
+        tweets = story.selectedTweets
+        tweetTotal = tweets.count
+        hasOnlyKeyTweets = true
     }
 
     func loadMoreTweets() async {

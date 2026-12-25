@@ -71,6 +71,8 @@ struct KeyNotPersisted: Error {}
            let display = PreferencesValues.TweetsDisplay(rawValue: args[i + 1]) {
             prefs.values.tweetsDisplay = display
         }
+        // `-UITestMarkReadOnScroll` starts with Mark as Read set to scrolling past.
+        if args.contains("-UITestMarkReadOnScroll") { prefs.values.markRead = .onScrollPast }
         return AppEnvironment(api: api, keyStore: keyStore, prefs: prefs, container: container, isPreview: true)
     }
 
