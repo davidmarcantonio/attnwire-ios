@@ -21,6 +21,8 @@ struct AttnwireApp: App {
                 .environment(env.prefs)
                 .modelContainer(env.container)
                 .task { await env.validateKey() }
+                // The age-bracket request the law requires in some regions; see AgeSignal.
+                .ageSignalCheck(enabled: !env.isPreview)
                 // Saves synced from other devices show up in Spotlight too.
                 .task { if !env.isPreview { SpotlightIndex.reindexAll(in: env.context) } }
                 // CloudKit imports (e.g. a topic favorited on another device) show up without a relaunch.
