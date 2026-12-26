@@ -4,10 +4,11 @@ import SwiftUI
 /// Safari view that enters Reader when available. Presented in a `.sheet` (a `.fullScreenCover` can show blank).
 struct ReaderSafariView: UIViewControllerRepresentable {
     let url: URL
+    var reader = true
 
     func makeUIViewController(context: Context) -> SFSafariViewController {
         let config = SFSafariViewController.Configuration()
-        config.entersReaderIfAvailable = true
+        config.entersReaderIfAvailable = reader
         let vc = SFSafariViewController(url: url, configuration: config)
         vc.dismissButtonStyle = .close
         return vc
@@ -18,6 +19,7 @@ struct ReaderSafariView: UIViewControllerRepresentable {
 
 struct IdentifiedURL: Identifiable {
     let url: URL
+    var reader = true
     var id: String { url.absoluteString }
 }
 
@@ -25,6 +27,8 @@ struct IdentifiedURL: Identifiable {
 /// Reader while one of its sheets is already up.
 struct LinkHandling: ViewModifier {
     @Environment(Preferences.self) private var prefs
+    /// True for content that is itself in a sheet.
+    var inSheet = false
     @State private var reader: IdentifiedURL?
 
     func body(content: Content) -> some View {
@@ -35,7 +39,11 @@ struct LinkHandling: ViewModifier {
                     reader = IdentifiedURL(url: u)
                     return .handled
                 case .inApp(let u):
-                    return .systemAction(u, prefersInApp: true)
+                    // The system presents its in-app browser from the root view, which does nothing while that
+                    // view is showing a sheet (Settings, a story from a widget). A sheet shows the page itself.
+                    guard inSheet else { return .systemAction(u, prefersInApp: true) }
+                    reader = IdentifiedURL(url: u, reader: false)
+                    return .handled
                 case .safari(let u):
                     return .systemAction(u, prefersInApp: false)
                 case .xApp(let u):
@@ -49,12 +57,12 @@ struct LinkHandling: ViewModifier {
                 }
             })
             .sheet(item: $reader) { item in
-                ReaderSafariView(url: item.url)
+                ReaderSafariView(url: item.url, reader: item.reader)
                     .ignoresSafeArea()
             }
     }
 }
 
 extension View {
-    func linkHandling() -> some View { modifier(LinkHandling()) }
+    func linkHandling(inSheet: Bool = false) -> some View { modifier(LinkHandling(inSheet: inSheet)) }
 }
