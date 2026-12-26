@@ -181,6 +181,8 @@ struct FeedView: View {
         .onChange(of: swipedTo) { _, slug in
             if let slug { proxy.scrollTo(slug) }
         }
+        // Forgotten once the reader is back, or swiping to the same story on a later visit wouldn't count as a change.
+        .onChange(of: path.isEmpty) { if path.isEmpty { swipedTo = nil } }
         }
     }
 

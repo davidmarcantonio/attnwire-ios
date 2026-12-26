@@ -134,6 +134,24 @@ final class SwipeStoriesTests: XCTestCase {
         XCTAssertEqual(read, 0, "Rows the list jumped over aren't read")
     }
 
+    /// The list follows on every visit, also when the reader ends on the story they ended on last time.
+    @MainActor func testFeedFollowsAgainOnASecondVisit() throws {
+        let app = XCUIApplication.launched(["-UITestEachStory"])
+        let row = app.feedRow("Orbital Thread Pauses")
+        for visit in 1...2 {
+            app.openStory()
+            // J is Next Story: quicker than eleven swipes, and it moves the same pager.
+            for _ in 0..<11 { app.typeKey("j", modifierFlags: []) }
+            assertHeadline(app, "Orbital Thread Pauses")
+            app.goBackToFeed()
+            sleep(1)
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertTrue(row.isHittable, "Visit \(visit): the row for the story last read should be on screen")
+            for _ in 0..<4 { app.scrollPage(by: -0.6) }
+            XCTAssertTrue(app.feedRow("Brightwell").isHittable)
+        }
+    }
+
     /// A page pushed on top of a later story (an older version from its timeline) has no pages of its own, so the
     /// swipe back from anywhere works there, and the story underneath still pages afterwards.
     @MainActor func testSwipeBackWorksOnAPageOpenedFromALaterStory() throws {
